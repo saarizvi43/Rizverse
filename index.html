@@ -1,0 +1,722 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dr. Rizvi — Course Companion</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F7F5F0;
+    --surface: #FFFFFF;
+    --text: #1A1917;
+    --muted: #6B6860;
+    --border: #E2DFD8;
+    --accent: #1D4E89;
+    --accent-light: #EBF1F8;
+    --accent2: #2E7D5E;
+    --accent2-light: #E8F4EF;
+    --amber: #B45309;
+    --amber-light: #FEF3C7;
+    --purple: #5B21B6;
+    --purple-light: #EDE9FE;
+    --serif: 'DM Serif Display', Georgia, serif;
+    --sans: 'DM Sans', system-ui, sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.7;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .nav-brand {
+    font-family: var(--serif);
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: -0.3px;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 2rem;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover, .nav-links a.active { color: var(--text); }
+
+  .hero {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 5rem 2rem 4rem;
+    text-align: center;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-light);
+    padding: 4px 14px;
+    border-radius: 100px;
+    margin-bottom: 1.5rem;
+  }
+
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--text);
+    max-width: 700px;
+    margin: 0 auto 1rem;
+    letter-spacing: -0.5px;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .hero p {
+    font-size: 17px;
+    color: var(--muted);
+    max-width: 520px;
+    margin: 0 auto 2rem;
+    font-weight: 300;
+  }
+
+  .hero-meta {
+    display: flex;
+    gap: 2rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .hero-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .hero-meta-item svg { width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 1.8; }
+
+  .section {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 4rem 2rem;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+  }
+
+  .section-header h2 {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    font-weight: 400;
+    letter-spacing: -0.3px;
+  }
+
+  .section-count {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  .courses-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .course-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+  }
+
+  .course-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+  }
+
+  .card-stripe {
+    height: 4px;
+  }
+
+  .stripe-blue { background: var(--accent); }
+  .stripe-green { background: var(--accent2); }
+  .stripe-amber { background: var(--amber); }
+  .stripe-purple { background: var(--purple); }
+
+  .card-body { padding: 1.25rem 1.5rem 1.5rem; }
+
+  .card-level {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .level-ug { color: var(--accent); }
+  .level-pg { color: var(--accent2); }
+  .level-eng { color: var(--amber); }
+
+  .card-title {
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    font-weight: 400;
+    line-height: 1.35;
+    margin-bottom: 0.75rem;
+    color: var(--text);
+  }
+
+  .card-desc {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 1.25rem;
+    font-weight: 300;
+  }
+
+  .card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 1.25rem;
+  }
+
+  .tag {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .card-sessions {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  .card-btn {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: gap 0.2s;
+  }
+
+  .course-card:hover .card-btn { gap: 8px; }
+
+  .card-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  .resources-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem;
+  }
+
+  .resource-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    transition: transform 0.2s;
+  }
+
+  .resource-card:hover { transform: translateY(-2px); }
+
+  .resource-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .resource-icon svg { width: 20px; height: 20px; fill: none; stroke-width: 1.8; }
+
+  .icon-blue { background: var(--accent-light); }
+  .icon-blue svg { stroke: var(--accent); }
+  .icon-green { background: var(--accent2-light); }
+  .icon-green svg { stroke: var(--accent2); }
+  .icon-amber { background: var(--amber-light); }
+  .icon-amber svg { stroke: var(--amber); }
+  .icon-purple { background: var(--purple-light); }
+  .icon-purple svg { stroke: var(--purple); }
+
+  .resource-info h3 {
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 3px;
+    color: var(--text);
+  }
+
+  .resource-info p {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.5;
+  }
+
+  .contact-section {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .contact-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 3rem 2rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    align-items: start;
+  }
+
+  .contact-left h2 {
+    font-family: var(--serif);
+    font-size: 1.6rem;
+    font-weight: 400;
+    margin-bottom: 0.75rem;
+    letter-spacing: -0.3px;
+  }
+
+  .contact-left p {
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.7;
+    margin-bottom: 1.5rem;
+  }
+
+  .contact-detail {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .contact-detail svg { width: 16px; height: 16px; stroke: var(--accent); fill: none; stroke-width: 1.8; flex-shrink: 0; }
+
+  .office-hours {
+    background: var(--accent-light);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin-top: 1.5rem;
+  }
+
+  .office-hours h4 {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.75rem;
+  }
+
+  .office-hours-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(29,78,137,0.12);
+    color: var(--text);
+  }
+
+  .office-hours-row:last-child { border-bottom: none; }
+  .office-hours-row span { color: var(--muted); font-weight: 300; }
+
+  .contact-form { display: flex; flex-direction: column; gap: 1rem; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+  .form-group label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+    resize: vertical;
+  }
+
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  .submit-btn {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 11px 28px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    align-self: flex-start;
+  }
+
+  .submit-btn:hover { opacity: 0.88; }
+
+  footer {
+    text-align: center;
+    padding: 2rem;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  .announce-bar {
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+    font-size: 13px;
+    padding: 10px 2rem;
+    font-weight: 300;
+  }
+
+  .announce-bar strong { font-weight: 500; }
+
+  @media (max-width: 700px) {
+    .contact-inner { grid-template-columns: 1fr; gap: 2rem; }
+    .form-row { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+    .hero { padding: 3rem 1.5rem 2.5rem; }
+    .section { padding: 2.5rem 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="announce-bar">
+  <strong>New session:</strong> Basic Electrical Concepts — Digital Economy Day 2 materials now available
+</div>
+
+<nav>
+  <div class="nav-brand">Dr. Rizvi</div>
+  <ul class="nav-links">
+    <li><a href="#courses" class="active">Courses</a></li>
+    <li><a href="#resources">Resources</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<section class="hero">
+  <div class="hero-tag">Berlin School of Business &amp; Innovation</div>
+  <h1>Your <em>learning companion</em> for every module</h1>
+  <p>Session materials, resources, and direct access to your lecturer — all in one place.</p>
+  <div class="hero-meta">
+    <div class="hero-meta-item">
+      <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+      Berlin, Germany
+    </div>
+    <div class="hero-meta-item">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Academic year 2025–26
+    </div>
+    <div class="hero-meta-item">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      UG &amp; PG levels
+    </div>
+  </div>
+</section>
+
+<section class="section" id="courses">
+  <div class="section-header">
+    <h2>Courses</h2>
+    <span class="section-count">4 modules</span>
+  </div>
+  <div class="courses-grid">
+
+    <div class="course-card">
+      <div class="card-stripe stripe-blue"></div>
+      <div class="card-body">
+        <div class="card-level level-pg">Postgraduate</div>
+        <h3 class="card-title">Digital Economy and Transformation</h3>
+        <p class="card-desc">Explores how digital technologies reshape industries, business models, and economic systems. Covers platforms, AI, and sustainable digital strategy.</p>
+        <div class="card-tags">
+          <span class="tag">Platforms</span>
+          <span class="tag">AI strategy</span>
+          <span class="tag">Digital markets</span>
+          <span class="tag">Transformation</span>
+        </div>
+        <div class="card-footer">
+          <span class="card-sessions">3 days · ongoing</span>
+          <span class="card-btn">View sessions <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="course-card">
+      <div class="card-stripe stripe-green"></div>
+      <div class="card-body">
+        <div class="card-level level-pg">Postgraduate · MSc Data Analytics</div>
+        <h3 class="card-title">Data Visualisation and Storytelling using Tableau</h3>
+        <p class="card-desc">Covers the full Tableau workflow from data preparation to dashboard design, with emphasis on visual communication and narrative structure.</p>
+        <div class="card-tags">
+          <span class="tag">Tableau</span>
+          <span class="tag">Dashboards</span>
+          <span class="tag">Storytelling</span>
+          <span class="tag">Data prep</span>
+        </div>
+        <div class="card-footer">
+          <span class="card-sessions">10+ sessions</span>
+          <span class="card-btn">View sessions <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="course-card">
+      <div class="card-stripe stripe-amber"></div>
+      <div class="card-body">
+        <div class="card-level level-eng">BEng · Electrical Engineering</div>
+        <h3 class="card-title">Electrical Engineering Fundamentals</h3>
+        <p class="card-desc">Core concepts in circuit theory, electronic components, signal processing, and electrical system design. Grounded in real-world engineering applications.</p>
+        <div class="card-tags">
+          <span class="tag">Circuits</span>
+          <span class="tag">Components</span>
+          <span class="tag">Signal processing</span>
+        </div>
+        <div class="card-footer">
+          <span class="card-sessions">Semester module</span>
+          <span class="card-btn">View sessions <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="course-card">
+      <div class="card-stripe stripe-purple"></div>
+      <div class="card-body">
+        <div class="card-level" style="color:var(--purple);">MSc · Sustainable Engineering</div>
+        <h3 class="card-title">Mechatronics in Sustainable Agriculture</h3>
+        <p class="card-desc">Applies mechatronic systems thinking to precision agriculture and sustainability challenges. Includes system integration, sensors, and control design.</p>
+        <div class="card-tags">
+          <span class="tag">Mechatronics</span>
+          <span class="tag">Agriculture</span>
+          <span class="tag">Sustainability</span>
+          <span class="tag">Control systems</span>
+        </div>
+        <div class="card-footer">
+          <span class="card-sessions">Assignment module</span>
+          <span class="card-btn">View sessions <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="resources">
+  <div class="section-header">
+    <h2>Student resources</h2>
+    <span class="section-count">Quick access</span>
+  </div>
+  <div class="resources-grid">
+
+    <div class="resource-card">
+      <div class="resource-icon icon-blue">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      </div>
+      <div class="resource-info">
+        <h3>Session slides</h3>
+        <p>Lecture presentations uploaded after each session</p>
+      </div>
+    </div>
+
+    <div class="resource-card">
+      <div class="resource-icon icon-green">
+        <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </div>
+      <div class="resource-info">
+        <h3>Assignment rubrics</h3>
+        <p>Grading criteria and Harvard referencing guidelines</p>
+      </div>
+    </div>
+
+    <div class="resource-card">
+      <div class="resource-icon icon-amber">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="resource-info">
+        <h3>Session recordings</h3>
+        <p>Video replays of live sessions where available</p>
+      </div>
+    </div>
+
+    <div class="resource-card">
+      <div class="resource-icon icon-purple">
+        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </div>
+      <div class="resource-info">
+        <h3>Reading list</h3>
+        <p>Curated references and further reading per module</p>
+      </div>
+    </div>
+
+    <div class="resource-card">
+      <div class="resource-icon icon-blue">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      </div>
+      <div class="resource-info">
+        <h3>Tableau resources</h3>
+        <p>Datasets, workbooks, and practice exercises</p>
+      </div>
+    </div>
+
+    <div class="resource-card">
+      <div class="resource-icon icon-green">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <div class="resource-info">
+        <h3>Discussion board</h3>
+        <p>Peer questions and answers between sessions</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="contact-section" id="contact">
+  <div class="contact-inner">
+    <div class="contact-left">
+      <h2>Get in touch</h2>
+      <p>For academic queries, assignment feedback, or session support. Please allow 48 hours for a response during term time.</p>
+      <div class="contact-detail">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        lecturer@bsbi.de
+      </div>
+      <div class="contact-detail">
+        <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+        Berlin School of Business and Innovation, Berlin
+      </div>
+      <div class="office-hours">
+        <h4>Office hours</h4>
+        <div class="office-hours-row">Monday <span>10:00 – 12:00</span></div>
+        <div class="office-hours-row">Wednesday <span>14:00 – 16:00</span></div>
+        <div class="office-hours-row">Friday <span>By appointment</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="contact-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label>First name</label>
+            <input type="text" placeholder="Your first name" />
+          </div>
+          <div class="form-group">
+            <label>Last name</label>
+            <input type="text" placeholder="Your last name" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Student email</label>
+          <input type="email" placeholder="your.name@student.bsbi.de" />
+        </div>
+        <div class="form-group">
+          <label>Course</label>
+          <select>
+            <option>Select your course</option>
+            <option>Digital Economy and Transformation</option>
+            <option>Data Visualisation and Storytelling using Tableau</option>
+            <option>Electrical Engineering Fundamentals</option>
+            <option>Mechatronics in Sustainable Agriculture</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Message</label>
+          <textarea rows="4" placeholder="Describe your query or question..."></textarea>
+        </div>
+        <button class="submit-btn">Send message</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  &copy; 2026 Dr. Rizvi · Berlin School of Business and Innovation · Built with care for students
+</footer>
+
+</body>
+</html>
