@@ -9,7 +9,7 @@ const fmtDay = n => new Date(n * 864e5).toLocaleDateString('en-GB', {day: 'numer
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3200); }
 
-const DEF = {nick: '', areas: ['everyday'], shuffle: true, newOrder: 'mixed', masteryCount: 5, inARow: true, minDays: 2, session: 20, newPerDay: 15,
+const DEF = {nick: '', areas: ['everyday'], shuffle: true, newOrder: 'mixed', articles: 'separate', masteryCount: 5, inARow: true, minDays: 2, session: 20, newPerDay: 15,
   modes: {de2en: true, en2de: true, art: true, mc1: true, mc2: true}, answer: 'typed', typos: true, voice: 'claude:buttery', rate: 0.9, autoSpeak: false,
   goal: 300, goalDate: '2027-05-31'};
 const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
@@ -42,8 +42,14 @@ function setWords(rows, areas) {
   BYID = {}; WORDS.forEach((w, i) => { w.i = i; BYID[w.id] = w; });
 }
 const deFull = w => (w.pos === 'n' && w.art ? w.art + ' ' : '') + w.de;
-const isMastered = s => !!s && (S.inARow ? s[3] >= S.masteryCount && s[7] >= S.minDays : s[1] >= S.masteryCount && s[9] >= S.minDays);
-const masteredCount = () => Object.entries(state).filter(([id, s]) => BYID[id] && isMastered(s)).length;
+// word state: [shown, correct, wrong, streak, box, due, lastSeen, streakDays, lastStreakDay, correctDays, lastCorrectDay, artSeen, artCorrect, artStreak]
+const ART_SOLID = 3;
+const hasArt = w => !!w && w.pos === 'n' && ['der', 'die', 'das'].includes(w.art);
+const artTested = w => hasArt(w) && S.articles !== 'off';
+const artSolid = s => (s[13] || 0) >= ART_SOLID;
+const wordMastered = s => !!s && (S.inARow ? s[3] >= S.masteryCount && s[7] >= S.minDays : s[1] >= S.masteryCount && s[9] >= S.minDays);
+const isMastered = (s, id) => wordMastered(s) && !(S.articles === 'separate' && hasArt(BYID[id]) && !artSolid(s));
+const masteredCount = () => Object.entries(state).filter(([id, s]) => BYID[id] && isMastered(s, id)).length;
 
 /* ---------- saving: local first, then synced to the Google Sheet ---------- */
 let pending = [], syncing = false, syncT = null, online = navigator.onLine, lastSync = 0, dirtyState = false;
@@ -91,26 +97,38 @@ function setPlayers(list) {
 }
 
 /* ---------- recording an answer ---------- */
-function record(id, ok, mode, ms, given) {
+// res = {word: true|false|null, art: true|false|null}; null = not tested in this question
+function record(id, res, mode, ms, given) {
   const t = dayNum();
   if (dayKey(t) !== dayLogKey) { dayLogKey = dayKey(t); dayLog = []; }
   let s = state[id];
-  fixLast.prevStreak = s ? s[3] : 0; fixLast.prevBox = s ? s[4] : 0;
+  fixLast.prev = s ? s.slice() : null;
   if (!s) {
-    s = state[id] = [0, 0, 0, 0, 0, t, 0, 0, 0, 0, 0];
+    s = state[id] = [0, 0, 0, 0, 0, t, 0, 0, 0, 0, 0, 0, 0, 0];
     if (summary.newDay === t) summary.newCount = (summary.newCount || 0) + 1; else { summary.newDay = t; summary.newCount = 1; }
   }
+  while (s.length < 14) s.push(0);
+  const art = S.articles === 'off' ? null : res.art;
+  // what counts for the word's own schedule
+  let wordScore = res.word;
+  if (mode === 3) wordScore = S.articles === 'part' ? art : null;
+  else if (S.articles === 'part' && art === false) wordScore = false;
   s[0]++; s[6] = t;
-  if (ok) {
+  if (art !== null && art !== undefined) { s[11]++; if (art) { s[12]++; s[13]++; } else s[13] = 0; }
+  if (wordScore === true) {
     s[1]++; s[3]++;
     if (s[8] !== t) { s[7]++; s[8] = t; }
     if (s[10] !== t) { s[9]++; s[10] = t; }
     s[4] = Math.min(s[4] + 1, INTERVALS.length - 1); s[5] = t + INTERVALS[s[4]];
-  } else { s[2]++; s[3] = 0; s[7] = 0; s[8] = 0; s[4] = 1; s[5] = t; }
+    if (art === false) s[5] = Math.min(s[5], t + 1);          // bring the article back soon
+  } else if (wordScore === false) { s[2]++; s[3] = 0; s[7] = 0; s[8] = 0; s[4] = 1; s[5] = t; }
+  else s[5] = art ? Math.max(s[5], t + INTERVALS[s[4]]) : t + 1;  // article drill only: reschedule, keep the word's streak
   if (summary.lastActive !== t) { summary.streak = summary.lastActive === t - 1 ? (summary.streak || 0) + 1 : 1; summary.lastActive = t; }
-  const a = [Date.now(), id, mode, ok ? 1 : 0, Math.round(ms), String(given ?? '').slice(0, 120), sessionId];
+  const okLogged = wordScore === null ? !!art : wordScore;
+  const a = [Date.now(), id, mode, okLogged ? 1 : 0, Math.round(ms), String(given ?? '').slice(0, 120), sessionId, res.word === null || res.word === undefined ? '' : res.word ? 1 : 0, art === null || art === undefined ? '' : art ? 1 : 0];
   dayLog.push(a); pending.push(a);
   markDirty();
+  return {score: okLogged, kind: res.word === false || (wordScore === false && art !== false) ? 'bad' : art === false ? 'art' : 'ok'};
 }
 
 /* ---------- settings from older versions ---------- */
@@ -153,7 +171,7 @@ function enabledModes(w) {
   const m = [];
   if (S.modes.de2en) m.push(1);
   if (S.modes.en2de) m.push(2);
-  if (S.modes.art && w.pos === 'n' && w.art) m.push(3);
+  if (S.modes.art && artTested(w)) m.push(3);
   if (S.modes.mc1) m.push(4);
   if (S.modes.mc2) m.push(5);
   return m.length ? m : [1];
@@ -161,6 +179,8 @@ function enabledModes(w) {
 function chooseMode(w) {
   const m = enabledModes(w);
   if (!state[w.id]) { const easy = m.filter(x => x === 1 || x === 4); if (easy.length) return easy[Math.floor(Math.random() * easy.length)]; }
+  const s = state[w.id];
+  if (artTested(w) && s && (s[11] || 0) > 0 && !s[13]) { const artModes = m.filter(x => x === 3 || x === 5 || x === 4 || x === 2); if (artModes.length) return artModes[Math.floor(Math.random() * artModes.length)]; }
   return m[Math.floor(Math.random() * m.length)];
 }
 function retryMode(w, mode) {
@@ -168,7 +188,7 @@ function retryMode(w, mode) {
   return pref.find(x => m.includes(x)) || mode;
 }
 function distractors(w, field) {
-  const val = x => field === 'de' ? deFull(x) : x.en;
+  const val = x => field === 'de' ? deFull(x) : field === 'bare' ? x.de : x.en;
   const used = new Set([val(w).toLowerCase()]);
   const tiers = [WORDS.filter(x => x.d === w.d && x.pos === w.pos && x.cat === w.cat), WORDS.filter(x => x.d === w.d && x.pos === w.pos), WORDS.filter(x => x.pos === w.pos), WORDS];
   const out = [];
@@ -214,18 +234,16 @@ function checkEn(given, w) {
   return {ok: false};
 }
 function checkDe(given, w) {
-  const g = deNorm(given); if (!g) return {ok: false};
+  const g = deNorm(given); if (!g) return {word: false, art: artTested(w) ? false : null};
   let art = '', word = g;
   const m = g.match(/^(der|die|das) (.+)$/); if (m) { art = m[1]; word = m[2]; }
-  const target = deNorm(w.de);
-  const d = lev(word, target);
+  const target = deNorm(w.de), d = lev(word, target);
   const wordOk = d === 0 || (S.typos && target.length >= 6 && d === 1);
-  if (w.pos === 'n' && w.art) {
-    if (!art) return {ok: false, note: wordOk ? 'Right word, but the article is missing.' : ''};
-    if (art !== w.art) return {ok: false, note: wordOk ? `Right word, wrong article: it is “${w.art}”.` : ''};
-  }
-  if (!wordOk) return {ok: false, note: d <= 2 ? 'Close. Check the spelling.' : ''};
-  return {ok: true, note: d === 1 ? 'Small typo, counted as correct.' : ''};
+  const typo = wordOk && d === 1 ? 'Small typo in the word, counted as correct. ' : '';
+  if (!artTested(w)) return {word: wordOk, art: null, note: wordOk ? typo : d <= 2 ? 'Close. Check the spelling.' : ''};
+  const artOk = art === w.art;
+  if (!wordOk) return {word: false, art: art ? artOk : false, note: d <= 2 ? 'Close. Check the spelling.' : ''};
+  return {word: true, art: artOk, note: typo + (artOk ? '' : art ? `Wrong article: it is “${w.art} ${w.de}”.` : `The article is missing: it is “${w.art} ${w.de}”.`)};
 }
 
 /* ---------- speech ---------- */
@@ -280,7 +298,7 @@ function nextCard(keep) {
   }
   const w = BYID[cur.id]; if (!w) { cur = null; return nextCard(); }
   const s = state[w.id];
-  const tag = !s ? '<span class="chip">new word</span>' : isMastered(s) ? '<span class="chip ok">mastered</span>' : `<span class="chip">box ${s[4]}</span>`;
+  const tag = !s ? '<span class="chip">new word</span>' : isMastered(s, w.id) ? '<span class="chip ok">mastered</span>' : `<span class="chip">box ${s[4]}</span>`;
   const dom = AREA_LABEL[w.d] || w.d;
   let prompt = '', hint = '', answer = '';
   const typed = S.answer === 'typed';
@@ -291,15 +309,19 @@ function nextCard(keep) {
     prompt = esc(w.en); hint = `${esc(w.cat)} · ${dom}${w.pos === 'n' ? ' · noun: include der/die/das' : ''}`;
     answer = typed ? inputBlock(w.pos === 'n' ? 'e.g. der Widerstand' : 'Type the German word') + umlauts() : revealBlock();
   } else if (cur.mode === 4 || cur.mode === 5) {
-    const de2en = cur.mode === 4, right = de2en ? w.en : deFull(w);
-    prompt = esc(de2en ? deFull(w) : w.en); hint = `${esc(w.cat)} · ${dom} · choose the ${de2en ? 'English meaning' : 'German word'}`;
-    cur.opts = cur.opts || shuffleArr([right, ...distractors(w, de2en ? 'en' : 'de')]);
-    answer = `<div class="mc">${cur.opts.map((o, i) => `<button class="ghost" data-mc="${i}" lang="${de2en ? 'en' : 'de'}"><span class="k">${i + 1}</span>${esc(o)}</button>`).join('')}</div>`;
+    const de2en = cur.mode === 4, two = artTested(w);
+    cur.two = two; cur.right = de2en ? w.en : two ? w.de : deFull(w);
+    prompt = esc(de2en ? (two ? w.de : deFull(w)) : w.en);
+    hint = `${esc(w.cat)} · ${dom} · ${two ? 'choose the article and the ' + (de2en ? 'meaning' : 'word') : 'choose the ' + (de2en ? 'English meaning' : 'German word')}`;
+    cur.opts = cur.opts || shuffleArr([cur.right, ...distractors(w, de2en ? 'en' : two ? 'bare' : 'de')]);
+    answer = (two ? `<div class="arts arts-sm" role="group" aria-label="Article">${['der', 'die', 'das'].map(x => `<button class="ghost${cur.pickArt === x ? ' sel' : ''}" data-pickart="${x}">${x}</button>`).join('')}</div>` : '') +
+      `<div class="mc" role="group" aria-label="${de2en ? 'Meaning' : 'Word'}">${cur.opts.map((o, i) => `<button class="ghost${cur.pickOpt === i ? ' sel' : ''}" data-mc="${i}" lang="${de2en ? 'en' : 'de'}"><span class="k">${i + 1}</span>${esc(o)}</button>`).join('')}</div>` +
+      (two ? '<p class="small muted" style="margin:8px 0 0">Pick both; it checks as soon as you have.</p>' : '');
   } else {
     prompt = esc(w.de); hint = `Which article? · ${esc(w.en)}`;
     answer = `<div class="arts">${['der', 'die', 'das'].map((a, i) => `<button class="ghost" data-art="${a}">${a}<span class="small muted" style="display:block;font-size:12px">key ${i + 1}</span></button>`).join('')}</div>`;
   }
-  const sayFirst = cur.mode === 1 || cur.mode === 4 ? deFull(w) : cur.mode === 3 ? w.de : '';
+  const sayFirst = cur.mode === 1 ? deFull(w) : cur.mode === 4 ? (artTested(w) ? w.de : deFull(w)) : cur.mode === 3 ? w.de : '';
   area.innerHTML = `<div class="card flip"><div class="mode"><span>${MODES[cur.mode]}</span><span>${tag}</span></div>
     <div class="prompt" lang="${cur.mode === 2 || cur.mode === 5 ? 'en' : 'de'}">${prompt}</div><div class="hint">${hint}</div>
     ${s ? `<div class="seen">Seen ${s[0]}× before · right ${s[1]}× · wrong ${s[2]}×</div>` : ''}
@@ -316,67 +338,94 @@ const umlauts = () => `<div class="umlauts">${['ä', 'ö', 'ü', 'ß'].map(c => 
 
 function answerMC(i) {
   if (answered) return;
-  const w = BYID[cur.id], right = cur.mode === 4 ? w.en : deFull(w), pick = cur.opts[i];
+  if (cur.two) { cur.pickOpt = i; document.querySelectorAll('[data-mc]').forEach(b => b.classList.toggle('sel', +b.dataset.mc === i)); return resolveTwo(); }
+  const pick = cur.opts[i], right = cur.right;
   document.querySelectorAll('[data-mc]').forEach(btn => { const o = cur.opts[+btn.dataset.mc]; btn.classList.toggle('right', o === right); btn.classList.toggle('wrongpick', +btn.dataset.mc === i && o !== right); });
-  finish(pick === right, {given: pick});
+  finish({word: pick === right, art: null}, {given: pick});
 }
-function finish(ok, info) {
+function pickArt(x) {
+  if (answered) return;
+  cur.pickArt = x; document.querySelectorAll('[data-pickart]').forEach(b => b.classList.toggle('sel', b.dataset.pickart === x));
+  resolveTwo();
+}
+function resolveTwo() {
+  if (cur.pickArt === undefined || cur.pickOpt === undefined) return;
+  const w = BYID[cur.id], pick = cur.opts[cur.pickOpt], wordOk = pick === cur.right, artOk = cur.pickArt === w.art;
+  document.querySelectorAll('[data-mc]').forEach(btn => { const o = cur.opts[+btn.dataset.mc]; btn.classList.remove('sel'); btn.classList.toggle('right', o === cur.right); btn.classList.toggle('wrongpick', +btn.dataset.mc === cur.pickOpt && !wordOk); });
+  document.querySelectorAll('[data-pickart]').forEach(btn => { btn.classList.remove('sel'); btn.classList.toggle('right', btn.dataset.pickart === w.art); btn.classList.toggle('artwrong', btn.dataset.pickart === cur.pickArt && !artOk); });
+  finish({word: wordOk, art: artOk}, {given: cur.pickArt + '|' + pick, note: artOk ? '' : `The article is “${w.art}”.`});
+}
+function finish(res, info) {
   if (answered) return; answered = true;
   const w = BYID[cur.id], ms = performance.now() - shownAt;
-  record(w.id, ok, cur.mode, ms, info && info.given !== undefined ? info.given : '');
-  sessionDone++; if (ok) sessionRight++;
-  if (!ok && cur.retry < 1) { queue.splice(Math.min(3, queue.length), 0, {id: cur.id, mode: retryMode(w, cur.mode), retry: cur.retry + 1}); }
-  showFeedback(ok, info || {}, w);
+  const r = record(w.id, res, cur.mode, ms, info && info.given !== undefined ? info.given : '');
+  sessionDone++; if (r.score) sessionRight++;
+  if (cur.retry < 1) {
+    if (res.word === false || (cur.mode === 3 && res.art === false)) queue.splice(Math.min(3, queue.length), 0, {id: cur.id, mode: retryMode(w, cur.mode), retry: cur.retry + 1});
+    else if (res.art === false && S.modes.art) queue.splice(Math.min(4, queue.length), 0, {id: cur.id, mode: 3, retry: cur.retry + 1});
+  }
+  showFeedback(r.kind, info || {}, w);
 }
-function showFeedback(ok, info, w) {
+function showFeedback(kind, info, w) {
   const s = state[w.id];
+  const head = {ok: 'Correct', bad: 'Not quite', art: cur.mode === 3 ? 'Wrong article' : 'Right word, wrong article'}[kind];
+  const artNote = kind === 'art' && cur.mode !== 3 ? (S.articles === 'part' ? 'Articles count as part of the answer, so this counts as wrong.' : 'The word counts as known. The article will come back for practice.') : '';
+  const shown = info.given && info.given.includes('|') ? info.given.replace('|', ' · ') : info.given;
   const line = `<b class="big" lang="de">${esc(deFull(w))}</b>${w.pl ? `<span class="muted">Plural: die ${esc(w.pl)}</span><br>` : ''}<span>${esc(w.en)}</span>`;
-  $('#fb').innerHTML = `<div class="fb ${ok ? 'ok' : 'bad'}">
-    <div style="margin-bottom:6px;font-weight:700">${ok ? 'Correct' : 'Not quite'}${info.given ? ` <span class="muted" style="font-weight:400">· you wrote “${esc(info.given)}”</span>` : ''}</div>
-    ${info.note ? `<p class="small">${esc(info.note)}</p>` : ''}${line}
+  const card = document.querySelector('#cardArea .card'); if (card) { card.classList.remove('res-ok', 'res-bad', 'res-art'); card.classList.add('res-' + kind); }
+  $('#fb').innerHTML = `<div class="fb ${kind}" role="status">
+    <div style="margin-bottom:6px;font-weight:700">${head}${shown ? ` <span class="muted" style="font-weight:400">· you answered “${esc(shown)}”</span>` : ''}</div>
+    ${info.note || artNote ? `<p class="small">${esc([info.note, artNote].filter(Boolean).join(' '))}</p>` : ''}${line}
     <div class="row" style="margin-top:12px">${speakBtn(deFull(w))}<button id="next" class="accent">Next (Enter)</button>
-    <button class="ghost" id="flipres">${ok ? 'Count as wrong' : 'I was right'}</button></div>
-    <p class="small muted" style="margin:8px 0 0">Seen ${s[0]}× · correct ${s[1]}× · streak ${s[3]}${isMastered(s) ? ' · mastered' : ''}</p></div>`;
+    <button class="ghost" id="flipres">${kind === 'ok' ? 'Count as wrong' : 'I was right'}</button></div>
+    <p class="small muted" style="margin:8px 0 0">Seen ${s[0]}× · correct ${s[1]}× · streak ${s[3]}${hasArt(w) && s[11] ? ` · article right ${s[12]} of ${s[11]}` : ''}${isMastered(s, w.id) ? ' · mastered' : wordMastered(s) && artTested(w) && S.articles === 'separate' ? ' · word mastered, article not yet' : ''}</p></div>`;
   const ans = $('#ans'); if (ans) ans.querySelectorAll('button,input').forEach(e => e.disabled = true);
   $('#next').focus();
   sessInfo();
   if (S.autoSpeak && cur.mode !== 1) speak(deFull(w));
-  $('#flipres').onclick = () => { fixLast(!ok); toast(ok ? 'Changed to wrong.' : 'Changed to correct.'); showFeedback(!ok, {...info, note: ''}, w); };
+  $('#flipres').onclick = () => { const toOk = kind !== 'ok'; fixLast(toOk); toast(toOk ? 'Changed to correct.' : 'Changed to wrong.'); showFeedback(toOk ? 'ok' : 'bad', {...info, note: ''}, w); };
 }
 function fixLast(ok) {
-  // rewrite the last attempt and replay that word's state from its pre-answer values
-  const last = dayLog[dayLog.length - 1]; if (!last) return;
-  const s = state[last[1]], t = dayNum();
-  if (ok && !last[3]) { s[2]--; s[1]++; s[3] = (fixLast.prevStreak ?? 0) + 1; if (s[8] !== t) { s[7]++; s[8] = t; } if (s[10] !== t) { s[9]++; s[10] = t; } s[4] = Math.min((fixLast.prevBox ?? 0) + 1, INTERVALS.length - 1); s[5] = t + INTERVALS[s[4]]; sessionRight++; queue = queue.filter(q => !(q.id === last[1] && q.retry)); }
-  else if (!ok && last[3]) { s[1]--; s[2]++; s[3] = 0; s[7] = 0; s[8] = 0; s[4] = 1; s[5] = t; sessionRight--; }
-  last[3] = ok ? 1 : 0;
-  const q = pending.find(a => a[0] === last[0] && a[1] === last[1]);
-  if (q) q[3] = last[3]; else pending.push([last[0] + 1, last[1], last[2], last[3], last[4], '(override)', last[6] || sessionId]);
-  markDirty();
+  // restore the word's state from before the answer and replay it with the corrected result
+  const last = dayLog[dayLog.length - 1]; if (!last || !fixLast.prev && !state[last[1]]) return;
+  const id = last[1], w = BYID[id];
+  const wasOk = !!last[3];
+  if (fixLast.prev) state[id] = fixLast.prev.slice(); else { delete state[id]; summary.newCount = Math.max(0, (summary.newCount || 1) - 1); }
+  dayLog.pop(); const pi = pending.findIndex(a => a[0] === last[0] && a[1] === id); const inQueue = pi >= 0; if (inQueue) pending.splice(pi, 1);
+  const prevSaved = fixLast.prev;
+  const res = ok ? {word: last[2] === 3 ? null : true, art: last[8] === '' ? null : true} : {word: last[2] === 3 ? null : false, art: last[8] === '' ? null : last[2] === 3 ? false : !!last[8]};
+  const shownAtSave = shownAt; shownAt = performance.now() - last[4];
+  const r = record(id, res, last[2], last[4], inQueue ? last[5] : '(override)');
+  fixLast.prev = prevSaved; shownAt = shownAtSave;
+  if (!inQueue) { const n = dayLog[dayLog.length - 1]; n[0] = last[0] + 1; }
+  if (r.score && !wasOk) { sessionRight++; queue = queue.filter(q => !(q.id === id && q.retry)); }
+  if (!r.score && wasOk) sessionRight--;
 }
 document.addEventListener('submit', e => {
   if (e.target.id !== 'af') return; e.preventDefault();
   const v = $('#inp').value.trim(); if (!v) return;
-  const w = BYID[cur.id]; const r = cur.mode === 1 ? checkEn(v, w) : checkDe(v, w);
-  finish(r.ok, {given: v, note: r.note});
+  const w = BYID[cur.id];
+  if (cur.mode === 1) { const r = checkEn(v, w); finish({word: r.ok, art: null}, {given: v, note: r.note}); }
+  else { const r = checkDe(v, w); finish({word: r.word, art: r.art}, {given: v, note: r.note}); }
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.speak !== undefined) return speak(b.dataset.speak);
   if (b.dataset.ch) { const i = $('#inp'); if (i) { const p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.ch + i.value.slice(i.selectionEnd ?? p); i.focus(); i.setSelectionRange(p + 1, p + 1); } return; }
-  if (b.dataset.art) { const w = BYID[cur.id]; return finish(b.dataset.art === w.art, {given: b.dataset.art}); }
+  if (b.dataset.art) { const w = BYID[cur.id]; b.classList.add(b.dataset.art === w.art ? 'right' : 'artwrong'); return finish({word: null, art: b.dataset.art === w.art}, {given: b.dataset.art}); }
+  if (b.dataset.pickart) return pickArt(b.dataset.pickart);
   if (b.dataset.mc !== undefined) return answerMC(+b.dataset.mc);
-  if (b.id === 'dunno') return finish(false, {given: '(no answer)'});
+  if (b.id === 'dunno') return finish({word: false, art: null}, {given: '(no answer)'});
   if (b.id === 'reveal') { const w = BYID[cur.id]; $('#ans').innerHTML = `<div class="fb"><b class="big" lang="${cur.mode === 2 ? 'de' : 'en'}">${esc(cur.mode === 2 ? deFull(w) : w.en)}</b></div><div class="row" style="margin-top:12px"><button id="knew" class="accent">I knew it</button><button class="ghost" id="didnt">I didn’t</button></div>`; $('#knew').focus(); if (cur.mode === 2) speak(deFull(w)); return; }
-  if (b.id === 'knew') { $('#ans').innerHTML = ''; return finish(true, {given: '(self: knew)'}); }
-  if (b.id === 'didnt') { $('#ans').innerHTML = ''; return finish(false, {given: '(self: did not know)'}); }
+  if (b.id === 'knew') { $('#ans').innerHTML = ''; return finish({word: true, art: null}, {given: '(self: knew)'}); }
+  if (b.id === 'didnt') { $('#ans').innerHTML = ''; return finish({word: false, art: null}, {given: '(self: did not know)'}); }
   if (b.id === 'next') { cur = null; return nextCard(); }
 });
 document.addEventListener('keydown', e => {
   if (view !== 'practice' || !cur) return;
   if (e.key === 'Enter' && answered && document.activeElement?.id !== 'flipres') { e.preventDefault(); cur = null; nextCard(); return; }
   if (!answered && (cur.mode === 4 || cur.mode === 5) && ['1', '2', '3', '4'].includes(e.key) && cur.opts && cur.opts[+e.key - 1] !== undefined) { answerMC(+e.key - 1); return; }
-  if (!answered && cur.mode === 3 && ['1', '2', '3'].includes(e.key)) { const w = BYID[cur.id]; finish(['der', 'die', 'das'][+e.key - 1] === w.art, {given: ['der', 'die', 'das'][+e.key - 1]}); }
+  if (!answered && cur.mode === 3 && ['1', '2', '3'].includes(e.key)) { const b = document.querySelector(`[data-art="${['der', 'die', 'das'][+e.key - 1]}"]`); if (b) b.click(); }
 });
 
 /* ---------- PROGRESS ---------- */
@@ -492,7 +541,7 @@ function renderWords() {
       <div><label for="wq">Search</label><input id="wq" value="${esc(wq.q)}" placeholder="German or English"></div>
       <div><label for="wd">Area</label><select id="wd"><option value="">All</option>${AREAS.map(([c, l]) => `<option value="${esc(c)}" ${wq.d === c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
       <div><label for="wc">Category</label><select id="wc"><option value="">All</option>${cats.map(c => `<option ${c === wq.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-      <div><label for="ws">My status</label><select id="ws">${[['', 'All'], ['new', 'Not seen yet'], ['learning', 'Learning'], ['mastered', 'Mastered'], ['hard', 'Got wrong at least once']].map(([v, l]) => `<option value="${v}" ${v === wq.st ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div><label for="ws">My status</label><select id="ws">${[['', 'All'], ['new', 'Not seen yet'], ['learning', 'Learning'], ['mastered', 'Mastered'], ['hard', 'Got wrong at least once'], ['article', 'Article not solid yet']].map(([v, l]) => `<option value="${v}" ${v === wq.st ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div></div>
     <div class="panel"><div id="wlist"></div></div>`;
   $('#wq').oninput = e => { wq.q = e.target.value; wq.n = 100; drawWordList(); };
@@ -507,12 +556,12 @@ function drawWordList() {
   const q = deNorm(wq.q), qe = wq.q.toLowerCase().trim();
   const list = WORDS.filter(w => (!wq.d || w.d === wq.d) && (!wq.cat || w.cat === wq.cat) && (!q || deNorm(w.de).includes(q) || w.en.toLowerCase().includes(qe)) && (() => {
     const s = state[w.id];
-    return !wq.st || (wq.st === 'new' && !s) || (wq.st === 'mastered' && isMastered(s)) || (wq.st === 'learning' && s && !isMastered(s)) || (wq.st === 'hard' && s && s[2] > 0);
+    return !wq.st || (wq.st === 'new' && !s) || (wq.st === 'mastered' && isMastered(s, w.id)) || (wq.st === 'learning' && s && !isMastered(s, w.id)) || (wq.st === 'article' && s && hasArt(w) && (s[11] || 0) > 0 && !artSolid(s)) || (wq.st === 'hard' && s && s[2] > 0);
   })());
   const shown = list.slice(0, wq.n);
   $('#wlist').innerHTML = `<p class="small muted">${list.length.toLocaleString('en-GB')} words match.</p><div class="scroll"><table class="stack"><thead><tr><th>German</th><th>Plural</th><th>English</th><th>Category</th><th class="n">Seen</th><th class="n">Correct</th><th>Status</th><th></th></tr></thead><tbody>${shown.map(w => {
     const s = state[w.id];
-    return `<tr><td lang="de"><b>${esc(deFull(w))}</b></td><td lang="de">${w.pl ? 'die ' + esc(w.pl) : ''}</td><td>${esc(w.en)}</td><td>${esc(w.cat)}</td><td class="n">${s ? s[0] : 0}</td><td class="n">${s ? s[1] : 0}</td><td>${!s ? '<span class="chip">new</span>' : isMastered(s) ? '<span class="chip ok">mastered</span>' : `<span class="chip">streak ${s[3]}</span>`}</td><td class="row" style="gap:4px;flex-wrap:nowrap">${speakBtn(deFull(w), '')}${isAdmin ? `<button class="ghost" data-edit="${esc(w.id)}" aria-label="Edit ${esc(w.de)}">Edit</button>` : ''}</td></tr>`;
+    return `<tr><td lang="de"><b>${esc(deFull(w))}</b></td><td lang="de">${w.pl ? 'die ' + esc(w.pl) : ''}</td><td>${esc(w.en)}</td><td>${esc(w.cat)}</td><td class="n">${s ? s[0] : 0}</td><td class="n">${s ? s[1] : 0}</td><td>${!s ? '<span class="chip">new</span>' : isMastered(s, w.id) ? '<span class="chip ok">mastered</span>' : `<span class="chip">streak ${s[3]}</span>`}</td><td class="row" style="gap:4px;flex-wrap:nowrap">${speakBtn(deFull(w), '')}${isAdmin ? `<button class="ghost" data-edit="${esc(w.id)}" aria-label="Edit ${esc(w.de)}">Edit</button>` : ''}</td></tr>`;
   }).join('')}</tbody></table></div>${list.length > wq.n ? `<div class="row" style="margin-top:12px"><button class="ghost" id="moreW">Show 100 more</button></div>` : ''}`;
   $('#wlist').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = b.dataset.edit; drawForm(BYID[editing]); window.scrollTo({top: 0, behavior: 'smooth'}); });
   if ($('#moreW')) $('#moreW').onclick = () => { wq.n += 100; drawWordList(); };
@@ -603,8 +652,9 @@ function renderSettings() {
       <div><label for="s_ans">Answer style</label><select id="s_ans"><option value="typed" ${S.answer === 'typed' ? 'selected' : ''}>Type the answer</option><option value="self" ${S.answer === 'self' ? 'selected' : ''}>Show answer, then mark yourself</option></select></div>
       <div><label for="s_no">New words come</label><select id="s_no">${[['mixed', 'Mixed: random among the next most common'], ['order', 'Strictly in frequency order'], ['random', 'Completely random']].map(([v, l]) => `<option value="${v}" ${S.newOrder === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${ck('s_sh', S.shuffle, 'Shuffle the cards in each session')}
+      <div><label for="s_art">Articles (der / die / das)</label><select id="s_art">${[['separate', 'Scored separately (recommended)'], ['part', 'Part of the answer: wrong article = wrong'], ['off', 'Not tested']].map(([v, l]) => `<option value="${v}" ${S.articles === v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">Scored separately: a right word with a wrong article counts as known; the article gets its own practice. A noun is mastered once its article was also right ${ART_SOLID} times in a row.</span></div>
       <div style="grid-column:1/-1"><label>Question types</label></div>
-      ${ck('s_m1', S.modes.de2en, 'Type: German → English')}${ck('s_m2', S.modes.en2de, 'Type: English → German (with article)')}${ck('s_m4', S.modes.mc1, 'Multiple choice: German → English')}${ck('s_m5', S.modes.mc2, 'Multiple choice: English → German')}${ck('s_m3', S.modes.art, 'der / die / das drill')}${ck('s_ty', S.typos, 'Accept one-letter typos')}
+      ${ck('s_m1', S.modes.de2en, 'Type: German → English')}${ck('s_m2', S.modes.en2de, 'Type: English → German (with article)')}${ck('s_m4', S.modes.mc1, 'Multiple choice: German → English')}${ck('s_m5', S.modes.mc2, 'Multiple choice: English → German')}${ck('s_m3', S.modes.art, 'der / die / das drill (articles only)')}${ck('s_ty', S.typos, 'Accept one-letter typos')}
     </div></div>
     <div class="panel"><h3>Pronunciation</h3><div class="form">
       <div><label for="s_v">Voice</label><select id="s_v">${vopts.map(([v, l]) => `<option value="${esc(v)}" ${v === S.voice ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
@@ -630,7 +680,7 @@ function renderSettings() {
     const num = (id, lo, hi, d) => { const v = Math.round(+$('#' + id).value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
     const areas = [...document.querySelectorAll('input[name=area]:checked')].map(x => x.value);
     if (!areas.length) { toast('Pick at least one focus area.'); return; }
-    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), areas, otherPct: +$('#s_mix').value, newOrder: $('#s_no').value, shuffle: $('#s_sh').checked,
+    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), areas, otherPct: +$('#s_mix').value, newOrder: $('#s_no').value, shuffle: $('#s_sh').checked, articles: $('#s_art').value,
       masteryCount: num('s_mc', 1, 20, 5), minDays: num('s_md', 1, 10, 2), inARow: $('#s_row').checked,
       session: num('s_ss', 5, 100, 20), newPerDay: num('s_np', 0, 100, 15), answer: $('#s_ans').value,
       modes: {de2en: $('#s_m1').checked, en2de: $('#s_m2').checked, art: $('#s_m3').checked, mc1: $('#s_m4').checked, mc2: $('#s_m5').checked}, typos: $('#s_ty').checked,

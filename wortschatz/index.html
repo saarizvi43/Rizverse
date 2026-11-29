@@ -91,6 +91,15 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .warn{font-size:15px;padding:8px 12px;border-radius:6px;background:color-mix(in srgb,var(--brick) 14%,transparent);border:1px solid var(--brick);margin-bottom:16px}
 .areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:0 18px}
 @media(max-width:600px){.mc{grid-template-columns:1fr}}
+:root{--yel:light-dark(#9a6a00,#e3b341)}
+.card.res-ok{border-color:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 30%,transparent)}
+.card.res-bad{border-color:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 30%,transparent)}
+.card.res-art{border-color:var(--yel);box-shadow:0 0 0 3px color-mix(in srgb,var(--yel) 35%,transparent)}
+.fb.art{background:color-mix(in srgb,var(--yel) 16%,transparent);border:1px solid var(--yel)}
+.arts-sm{margin-bottom:10px}.arts-sm button{font-size:18px;min-height:48px}
+.arts button.sel,.mc button.sel{border-color:var(--ink);background:var(--chip);box-shadow:inset 0 0 0 2px var(--ink)}
+.arts button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent);opacity:1}
+.arts button.artwrong,.mc button.artwrong{border-color:var(--yel);background:color-mix(in srgb,var(--yel) 22%,transparent);opacity:1}
 .hidden{display:none!important}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;z-index:9;max-width:90vw}
 @media(max-width:860px){.grid2{grid-template-columns:1fr}}

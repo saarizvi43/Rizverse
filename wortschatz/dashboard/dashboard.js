@@ -43,8 +43,8 @@ const deFull = w => (w.pos === 'n' && w.art ? w.art + ' ' : '') + w.de;
 function prepare(rows) {
   const out = [];
   rows.slice().sort((a, b) => a[0] - b[0]).forEach(r => {
-    const o = {ts: r[0], id: r[1], mode: r[2], ok: !!r[3], ms: r[4], ans: r[5], ses: r[6] || 0, w: BYID[r[1]]};
-    if (o.ans === '(override)') { for (let i = out.length - 1; i >= 0 && o.ts - out[i].ts < 15 * 60e3; i--) if (out[i].id === o.id) { out[i].ok = o.ok; out[i].overridden = true; break; } return; }
+    const o = {ts: r[0], id: r[1], mode: r[2], ok: !!r[3], ms: r[4], ans: r[5], ses: r[6] || 0, wo: r[7] ?? null, ao: r[8] ?? null, w: BYID[r[1]]};
+    if (o.ans === '(override)') { for (let i = out.length - 1; i >= 0 && o.ts - out[i].ts < 15 * 60e3; i--) if (out[i].id === o.id) { out[i].ok = o.ok; if (o.wo !== null) out[i].wo = o.wo; if (o.ao !== null) out[i].ao = o.ao; out[i].overridden = true; break; } return; }
     if (o.w) out.push(o);
   });
   const seen = {}, pos = {};
@@ -59,10 +59,26 @@ function prepare(rows) {
   return out;
 }
 
+/* ---------- article result of one answer: true / false / null (not tested) ---------- */
+function artResult(o) {
+  if (o.ao === 0 || o.ao === 1) return o.ao === 1;
+  if (o.w.pos !== 'n' || !o.w.art) return null;
+  if (o.mode === 3) return o.ok;
+  if (o.ans && o.ans.includes('|')) return o.ans.split('|')[0] === o.w.art;
+  if (o.mode === 2 && o.ans && !o.ans.startsWith('(')) { const m = deNorm(o.ans).match(/^(der|die|das) /); return m ? m[1] === o.w.art : false; }
+  return null;
+}
+const isMistake = o => !o.ok || o.ao === 0;
+
 /* ---------- error classification ---------- */
 function classify(o) {
-  if (o.ok) return null;
+  if (!isMistake(o)) return null;
   const a = o.ans, w = o.w;
+  if (o.wo === 1 && o.ao === 0) { const given = a && a.includes('|') ? a.split('|')[0] : (a && (deNorm(a).match(/^(der|die|das) /) || [])[1]); return {t: given ? 'Right word, wrong article' : 'Right word, article missing', art: given || '(none)'}; }
+  if (a && a.includes('|')) {
+    const [art, opt] = a.split('|'); const other = o.mode === 4 ? byEn.get(enNorm(opt)) : byDe.get(deNorm(opt));
+    return {t: o.wo === 0 || opt !== (o.mode === 4 ? w.en : w.de) ? 'Picked a wrong option' : 'Wrong article', other, art};
+  }
   if (a === null || a === undefined) return {t: 'Not recorded (older answers)'};
   if (!a || a === '(no answer)') return {t: 'Skipped (“I don’t know”)'};
   if (a.startsWith('(self')) return {t: 'Self-marked as not known'};
@@ -145,8 +161,9 @@ function analyse() {
   const N = R.length, C = R.filter(o => o.ok).length, ses = new Set(R.map(o => o.sesKey)).size, act = new Set(R.map(o => o.day)).size, words = new Set(R.map(o => o.id)).size;
   const medS = median(R.map(o => o.ms)) / 1000;
   $('#subtitle').textContent = `${N.toLocaleString('en-GB')} answers from ${fmtDay(R[0].day)} to ${fmtDay(R[R.length - 1].day)}${area ? ' · ' + (AREA_LABEL[area] || area) : ''}`;
+  const arts = R.map(artResult).filter(x => x !== null), artAcc = arts.length ? pct(arts.filter(Boolean).length, arts.length) + '%' : '–';
   const sm = pl.summary || {};
-  $('#kpis').innerHTML = [[N.toLocaleString('en-GB'), 'answers'], [pct(C, N) + '%', 'correct'], [words, 'different words'], [sm.mastered || 0, 'words mastered (all time)'], [medS.toFixed(1) + ' s', 'typical answer time'], [act, `active day${act === 1 ? '' : 's'}`], [ses ? Math.round(N / ses) : 0, 'cards per session']].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('#kpis').innerHTML = [[N.toLocaleString('en-GB'), 'answers'], [pct(C, N) + '%', 'correct'], [artAcc, `articles right (${arts.length} tested)`], [words, 'different words'], [sm.mastered || 0, 'words mastered (all time)'], [medS.toFixed(1) + ' s', 'typical answer time'], [act, `active day${act === 1 ? '' : 's'}`], [ses ? Math.round(N / ses) : 0, 'cards per session']].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
   // trend
   const dm = group(R, o => o.day), dayRows = [...dm].map(([day, g]) => ({day, n: g.n, c: g.c, acc: pct(g.c, g.n)}));
@@ -159,7 +176,7 @@ function analyse() {
   $('#worst').innerHTML = worst.length ? `<table class="stack"><thead><tr><th>Word</th><th>Meaning</th><th>Area</th><th class="n">Seen</th><th class="n">Wrong</th><th>Last results</th><th>You answered instead</th></tr></thead><tbody>${worst.map(s => `<tr><td lang="de"><b>${esc(deFull(s.w))}</b></td><td>${esc(s.w.en)}</td><td>${esc(AREA_LABEL[s.w.d] || s.w.d)}</td><td class="n">${s.n}</td><td class="n">${s.n - s.c}</td><td class="dots">${s.hist.slice(-6).map(k => k ? '<span class="y" title="right">●</span>' : '<span class="x" title="wrong">○</span>').join('')}</td><td>${[...s.wrongAns].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, k]) => `<span class="chip">${esc(a)}${k > 1 ? ' ×' + k : ''}</span>`).join('') || '<span class="empty">not recorded</span>'}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No word has been missed twice yet.</p>';
 
   // errors
-  const wrong = R.filter(o => !o.ok).map(o => ({o, e: classify(o)}));
+  const wrong = R.filter(isMistake).map(o => ({o, e: classify(o)}));
   const pairs = new Map();
   wrong.forEach(({o, e}) => { if (e.other && e.other.id !== o.id) { const k = o.id + '>' + e.other.id; const p = pairs.get(k) || {a: o.w, b: e.other, n: 0}; p.n++; pairs.set(k, p); } });
   const topPairs = [...pairs.values()].sort((x, y) => y.n - x.n).slice(0, 12);
@@ -169,7 +186,8 @@ function analyse() {
   R.forEach(o => {
     if (o.w.pos !== 'n' || !ART.includes(o.w.art)) return;
     let given = null;
-    if (o.mode === 3) given = o.ok ? o.w.art : (ART.includes(o.ans) ? o.ans : null);
+    if (o.ans && o.ans.includes('|')) given = o.ans.split('|')[0];
+    else if (o.mode === 3) given = o.ok ? o.w.art : (ART.includes(o.ans) ? o.ans : null);
     else if (o.mode === 2 && o.ans && !o.ans.startsWith('(')) { const m = deNorm(o.ans).match(/^(der|die|das) /); given = m ? m[1] : (o.ok ? o.w.art : '(none)'); }
     if (given) mat[o.w.art][given]++;
   });
@@ -178,7 +196,7 @@ function analyse() {
 
   // noun endings that predict gender
   const ENDINGS = [['-ung', /ung$/], ['-heit/-keit', /(heit|keit)$/], ['-ion', /ion$/], ['-chen/-lein', /(chen|lein)$/], ['-er', /er$/], ['-e', /e$/], ['-ment', /ment$/], ['-ismus', /ismus$/], ['-tät', /tät$/]];
-  const endStats = ENDINGS.map(([lab, re]) => { let n = 0, c = 0; R.forEach(o => { if ((o.mode === 3 || o.mode === 2) && o.w.pos === 'n' && re.test(o.w.de) && o.ans !== null) { n++; if (o.ok) c++; } }); return {label: lab, n, c, acc: pct(c, n)}; }).filter(x => x.n >= 3);
+  const endStats = ENDINGS.map(([lab, re]) => { let n = 0, c = 0; R.forEach(o => { const ar = re.test(o.w.de) ? artResult(o) : null; if (ar !== null) { n++; if (ar) c++; } }); return {label: lab, n, c, acc: pct(c, n)}; }).filter(x => x.n >= 3);
   $('#endings').innerHTML = endStats.length ? `<h3 style="margin-top:16px">Articles by noun ending</h3><div class="bars">${bars(endStats, 70)}</div><p class="note">-ung, -heit, -keit, -ion, -tät are always die; -chen, -lein, -ment are das; -ismus is der.</p>` : '';
 
   const types = new Map(); wrong.forEach(({e}) => types.set(e.t, (types.get(e.t) || 0) + 1));
@@ -221,7 +239,8 @@ function analyse() {
   const recog = [acc(1), acc(4)].filter(x => x !== null), recall = acc(2);
   if (recog.length && recall !== null) { const rg = Math.max(...recog); if (rg - recall >= 20) tips.push(['bad', 'You recognise words far better than you can produce them', `${rg}% when recognising, ${recall}% when typing the German word. For your Probevorlesung (trial lecture) you need active recall: raise the share of “English → German” questions in Settings and say each answer aloud.`]); }
   const artErr = (types.get('Right word, wrong article') || 0) + (types.get('Right word, article missing') || 0) + (types.get('Wrong article') || 0);
-  if (artErr >= 3 && artErr >= wrong.length * 0.2) { const weakEnd = endStats.filter(e => e.acc < 70).sort((a, b) => a.acc - b.acc)[0]; tips.push(['bad', `Articles cause ${pct(artErr, wrong.length)}% of your mistakes`, `Learn every noun together with der/die/das.${weakEnd ? ` Weakest group: nouns ending in ${weakEnd.label} (${weakEnd.acc}% correct).` : ''} The ending rules below the article table cover a large share of technical nouns.`]); }
+  if (arts.length >= 15) { const aa = pct(arts.filter(Boolean).length, arts.length); const wordOnly = R.filter(o => o.wo === 1 || (o.wo === null && o.ok)).length; if (aa < 70) tips.push(['bad', `Articles are right only ${aa}% of the time`, `${arts.length} article answers in this period. Words you know but with the wrong article are counted separately (yellow in the trainer); the der/die/das table below shows which way you lean.`]); }
+  if (artErr >= 3 && artErr >= wrong.length * 0.2 && !tips.some(t => t[1].startsWith('Articles are right'))) { const weakEnd = endStats.filter(e => e.acc < 70).sort((a, b) => a.acc - b.acc)[0]; tips.push(['bad', `Articles cause ${pct(artErr, wrong.length)}% of your mistakes`, `Learn every noun together with der/die/das.${weakEnd ? ` Weakest group: nouns ending in ${weakEnd.label} (${weakEnd.acc}% correct).` : ''} The ending rules below the article table cover a large share of technical nouns.`]); }
   const spell = types.get('Spelling (close miss)') || 0;
   if (spell >= 3) tips.push(['bad', `${spell} answers were close misses`, 'You knew the word but misspelled it. Look at the German spelling longer before answering, and watch for compound words written as one word.']);
   if (topPairs[0] && topPairs[0].n >= 2) { const p = topPairs[0]; tips.push(['bad', `You mix up “${deFull(p.a)}” and “${deFull(p.b)}”`, `This happened ${p.n} times. Compare the two side by side: ${p.a.de} = ${p.a.en}; ${p.b.de} = ${p.b.en}.`]); }

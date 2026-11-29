@@ -39,7 +39,7 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 | File | Tab | Contents |
 |---|---|---|
 | Wortliste | `1 Alltag` … `9 Hochschule & Sonstiges` | One tab per area: id, category, type, article, german, plural, english, order, active. The leading number is the area's fixed code (1 everyday, 2 elektro, 3 mechanik, 4 embedded, 5 energie, 6 informatik, 7 statistik, 8 mlds, 9 sonstiges); a new tab with a new number becomes a new area. |
-| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds, answer (typed text, chosen option, article, or (no answer) / (self: …) / (override)), session (start time of the session). Rows before 29 Nov 2026 23:30 have no answer/session. |
+| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds, answer (typed text, chosen option, article, or (no answer) / (self: …) / (override)), session (start time of the session), word_ok and article_ok (TRUE/FALSE, empty when not tested). Two-step multiple choice answers are logged as `article|option`. Rows before 29 Nov 2026 23:30 have no answer/session. |
 | Logs | Daily | One row per player per day: answers, correct, accuracy, mastered |
 | Konten | Players | name, salted PIN hash, settings (JSON), summary (JSON) |
 | Konten | State | Per-player word progress as JSON over part1–part5. Don't edit by hand. |
@@ -65,6 +65,7 @@ Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret i
 - New words come in list order. `otherPct` (Settings → 'Words from the other area', 0–50 %) sets how many come from the other domain; default 0 % for Everyday focus, 20 % for Fach focus. At 0 % other-domain words are also left out of reviews.
 - Modes: 1 typed DE→EN, 2 typed EN→DE (with article), 3 der/die/das, 4 multiple choice DE→EN, 5 multiple choice EN→DE (3 distractors from the same area, type and category where possible).
 - Order: `shuffle` shuffles each session; `newOrder` = mixed (random among the next ~100 most common, default), order, or random. Several focus areas are interleaved.
+- Articles: setting `articles` = separate (default: right word + wrong article counts as known, article tracked in state[11..13] and re-practised; a noun is mastered when its article was also right 3× in a row), part (wrong article = wrong), off. Multiple choice for nouns is two-step (article row + options without articles) in both directions. Result colours: green right, red wrong, yellow article-only mistake.
 - Cards show how often a word was seen; ⚠ warning when wrong ≥ 2 times and at least as often as right.
 - Points = correct answers + 10 × mastered words.
 
