@@ -57,7 +57,7 @@ Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret i
 - Word state per player: `[shown, correct, wrong, streak, box, due, lastSeen, streakDays, lastStreakDay, correctDays, lastCorrectDay]`.
 - Spaced repetition: boxes with intervals 0, 1, 2, 4, 8, 16, 32, 64 days; a wrong answer goes back to box 1, due today, and is retried in the same session.
 - Mastered = N correct (default 5), in a row or in total, spread over at least M days (default 2). Set in Settings; re-scored live.
-- New words come in list order; `mix` % (default 80) from the player's focus domain.
+- New words come in list order. `otherPct` (Settings → 'Words from the other area', 0–50 %) sets how many come from the other domain; default 0 % for Everyday focus, 20 % for Fach focus. At 0 % other-domain words are also left out of reviews.
 - Modes: German → English (typed or self-marked), English → German with article, der/die/das drill.
 - Points = correct answers + 10 × mastered words.
 

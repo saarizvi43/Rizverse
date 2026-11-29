@@ -111,15 +111,17 @@ function record(id, ok, mode, ms) {
 
 /* ---------- session building (spaced repetition + focus mix) ---------- */
 let queue = [], cur = null, sessionDone = 0, sessionRight = 0, shownAt = 0, answered = false, extra = false;
+const otherPct = () => typeof S.otherPct === 'number' ? S.otherPct : (S.focus === 'alltag' ? 0 : 20);
+const inScope = w => otherPct() > 0 || w.d === S.focus;
 function newLeftToday() { const t = dayNum(); return Math.max(0, S.newPerDay - (summary.newDay === t ? summary.newCount || 0 : 0)); }
-function dueWords() { const t = dayNum(); return WORDS.filter(w => state[w.id] && state[w.id][5] <= t).sort((a, b) => state[a.id][5] - state[b.id][5] || state[a.id][4] - state[b.id][4]); }
+function dueWords() { const t = dayNum(); return WORDS.filter(w => state[w.id] && state[w.id][5] <= t && inScope(w)).sort((a, b) => state[a.id][5] - state[b.id][5] || state[a.id][4] - state[b.id][4]); }
 function pickNew(n) {
   const fresh = WORDS.filter(w => !state[w.id]);
   const F = fresh.filter(w => w.d === S.focus), O = fresh.filter(w => w.d !== S.focus);
-  const r = S.mix / 100, out = []; let f = 0;
-  for (let i = 0; i < n && (F.length || O.length); i++) {
+  const r = 1 - otherPct() / 100, out = []; let f = 0;
+  for (let i = 0; i < n && (F.length || (O.length && r < 1)); i++) {
     const wantF = (f / (i + 1)) < r;
-    if ((wantF && F.length) || !O.length) { out.push(F.shift()); f++; } else out.push(O.shift());
+    if ((wantF && F.length) || !O.length || r >= 1) { if (!F.length) break; out.push(F.shift()); f++; } else out.push(O.shift());
   }
   return out;
 }
@@ -138,7 +140,7 @@ function buildSession(more) {
   if (quota > 0) list = list.concat(pickNew(quota));
   if (more && list.length < size) {
     const t = dayNum();
-    const ahead = WORDS.filter(w => state[w.id] && state[w.id][5] > t && !list.includes(w)).sort((a, b) => state[a.id][5] - state[b.id][5]);
+    const ahead = WORDS.filter(w => state[w.id] && state[w.id][5] > t && !list.includes(w) && inScope(w)).sort((a, b) => state[a.id][5] - state[b.id][5]);
     list = list.concat(ahead.slice(0, size - list.length));
   }
   queue = list.map(w => ({id: w.id, mode: chooseMode(w), retry: 0}));
@@ -526,7 +528,7 @@ function renderSettings() {
     <div class="panel"><h3>You</h3><div class="form">
       <div><label for="s_nick">Display name (sign-in name: ${esc(names[uid] || '')})</label><input id="s_nick" value="${esc(S.nick)}" placeholder="${esc(names[uid] || '')}"></div>
       <div><label for="s_focus">Focus</label><select id="s_focus"><option value="elektro" ${S.focus === 'elektro' ? 'selected' : ''}>Fach Elektrotechnik</option><option value="alltag" ${S.focus === 'alltag' ? 'selected' : ''}>Everyday German (most frequent first)</option></select></div>
-      <div><label for="s_mix">New words from your focus: <b id="mixv">${S.mix}%</b></label><input type="range" id="s_mix" min="50" max="100" step="5" value="${S.mix}" style="padding:0"></div>
+      <div><label for="s_mix">Words from the other area: <b id="mixv">${otherPct()}%</b></label><input type="range" id="s_mix" min="0" max="50" step="5" value="${otherPct()}" style="padding:0"><span class="small muted">0% = only your focus, also in reviews</span></div>
     </div></div>
     <div class="panel"><h3>Mastery</h3><div class="form">
       <div><label for="s_mc">Correct answers to master a word</label><input type="number" id="s_mc" min="1" max="20" value="${S.masteryCount}"></div>
@@ -552,15 +554,16 @@ function renderSettings() {
     <div class="row"><button type="submit" class="accent">Save settings</button><button type="button" class="ghost" id="sreset">Reset to defaults</button><button type="button" class="ghost" id="sout">Sign out</button><button type="button" class="ghost" id="soutAll">Sign out on all devices</button></div>
   </form>`;
   $('#s_mix').oninput = e => $('#mixv').textContent = e.target.value + '%';
+  $('#s_focus').onchange = e => { if (typeof S.otherPct !== 'number') { const v = e.target.value === 'alltag' ? 0 : 20; $('#s_mix').value = v; $('#mixv').textContent = v + '%'; } };
   $('#s_r').oninput = e => $('#rv').textContent = e.target.value;
   $('#vtest').onclick = () => { const old = S.voice, oldR = S.rate; S.voice = $('#s_v').value; S.rate = +$('#s_r').value; speak('der Wirkungsgrad'); S.voice = old; S.rate = oldR; };
   $('#sout').onclick = async () => { await flush(); signOut(pending.length ? `Signed out. ${pending.length} answers could not be synced and were kept on this device.` : 'Signed out.'); };
   $('#soutAll').onclick = async () => { await flush(); try { await api('logoutAll'); signOut('Signed out on all devices. Sign in again here.'); } catch (e) { toast('Could not reach the Sheet: ' + e.message); } };
-  $('#sreset').onclick = () => { S = {...DEF, nick: S.nick, focus: S.focus}; renderSettings(); toast('Defaults restored. Press Save to keep them.'); };
+  $('#sreset').onclick = () => { S = {...DEF, nick: S.nick, focus: S.focus}; delete S.otherPct; renderSettings(); toast('Defaults restored. Press Save to keep them.'); };
   $('#sf').onsubmit = e => {
     e.preventDefault();
     const num = (id, lo, hi, d) => { const v = Math.round(+$('#' + id).value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), focus: $('#s_focus').value, mix: +$('#s_mix').value,
+    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), focus: $('#s_focus').value, otherPct: +$('#s_mix').value,
       masteryCount: num('s_mc', 1, 20, 5), minDays: num('s_md', 1, 10, 2), inARow: $('#s_row').checked,
       session: num('s_ss', 5, 100, 20), newPerDay: num('s_np', 0, 100, 15), answer: $('#s_ans').value,
       modes: {de2en: $('#s_m1').checked, en2de: $('#s_m2').checked, art: $('#s_m3').checked}, typos: $('#s_ty').checked,
