@@ -10,8 +10,10 @@ Tested end-to-end against a simulated Sheet; live check confirmed the page loads
 ## How it fits together
 
 ```
-GitHub Pages (this folder)          Google Apps Script web app           Google Sheet "Wortschatz Trainer – Daten"
-index.html + app.js  ── POST JSON ─▶  Code.gs (doPost, runs as owner) ──▶  Words | Attempts | Daily | Players | State
+GitHub Pages (this folder)          Google Apps Script web app           Three Google Sheets
+index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ──▶  Wortschatz – Wortliste  (one tab per area)
+                                                                          Wortschatz – Logs       (Attempts, Daily)
+                                                                          Wortschatz – Konten & Einstellungen (Players, State)
    │  offline queue in the browser,
    │  synced every few seconds
    └─ sw.js + manifest: installable, works offline
@@ -26,21 +28,23 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (doPost, runs as owner) �
 | `sw.js`, `manifest.webmanifest`, `icon-*.png` | Installable app (PWA) and offline cache |
 
 ## Back end
-- Sheet: https://docs.google.com/spreadsheets/d/1xIbr5cqC8iCGDaKc6--A5UlQVhCLs3dIMavut3JtLh4/edit
+- Konten & Einstellungen (script lives here): https://docs.google.com/spreadsheets/d/1xIbr5cqC8iCGDaKc6--A5UlQVhCLs3dIMavut3JtLh4/edit
+- Wortliste: https://docs.google.com/spreadsheets/d/1_Tm8XFZQZHZ-K_tTxXg-K0BJdLZwqw3dhrMIwfcQHPk/edit
+- Logs: https://docs.google.com/spreadsheets/d/1zjI-X3-9TPU2AML1xlBO3vQiFkBBeas7O8gU56H53fo/edit
 - Web app: deployed as *Execute as: Me*, *Who has access: Anyone*. Players never sign in to Google.
 - After editing the script: **Deploy → Manage deployments → Edit → New version** (keeps the same URL). A *New deployment* creates a new URL, which must then go into `config.js`.
 
 ### Sheet tabs
-| Tab | Contents |
-|---|---|
-| Words | Master list: id, domain (Everyday / Fach Elektrotechnik), category, type, article, german, plural, english, order, active. Edit freely; set `active` to FALSE to hide a word. New rows need a unique id. |
-| Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds |
-| Daily | One row per player per day: answers, correct, accuracy, mastered |
-| Players | name, salted PIN hash, settings (JSON), summary (JSON) |
-| State | Per-player word progress as JSON, split over part1–part5 (45,000 characters each). Don't edit by hand. |
+| File | Tab | Contents |
+|---|---|---|
+| Wortliste | `1 Alltag` … `9 Hochschule & Sonstiges` | One tab per area: id, category, type, article, german, plural, english, order, active. The leading number is the area's fixed code (1 everyday, 2 elektro, 3 mechanik, 4 embedded, 5 energie, 6 informatik, 7 statistik, 8 mlds, 9 sonstiges); a new tab with a new number becomes a new area. |
+| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds |
+| Logs | Daily | One row per player per day: answers, correct, accuracy, mastered |
+| Konten | Players | name, salted PIN hash, settings (JSON), summary (JSON) |
+| Konten | State | Per-player word progress as JSON over part1–part5. Don't edit by hand. |
 
 ### API actions (`Code.gs`)
-`ping`, `words`, `login` (name + PIN, `create` for new player), `load`, `sync` (attempts + state + settings + summary), `players`, `history` (daily rows + recent answers), `addWords`, `editWord` (edit or hide).
+`ping`, `words` (areas + words), `login` (name + PIN, `create` for new player), `load`, `sync` (attempts + state + settings + summary), `players`, `history` (daily rows + recent answers), `addWords`, `editWord` (edit or hide).
 Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret is in Script Properties (`WST_SECRET`).
 
 ## Security
@@ -50,7 +54,7 @@ Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret i
 - Sign-ins: signed tokens that expire after 180 days; "Sign out on all devices" in Settings revokes all of a player's tokens.
 - All user text is written to the Sheet as plain text (a leading `= + - @` is escaped), so it can never become a formula.
 - Points are calculated on the server from the Daily tab, not taken from the app.
-- The script is limited to this one spreadsheet (`@OnlyCurrentDoc`). Settings and summary payloads are size-capped.
+- Since v3 the script opens the two other files by ID, so it needs access to Google Sheets in general (no longer `@OnlyCurrentDoc`); the code only opens the three configured files. Settings and summary payloads are size-capped.
 - Not protected: the owner of the Sheet can read every player's answers.
 
 ## Learning logic (app.js)
@@ -58,11 +62,13 @@ Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret i
 - Spaced repetition: boxes with intervals 0, 1, 2, 4, 8, 16, 32, 64 days; a wrong answer goes back to box 1, due today, and is retried in the same session.
 - Mastered = N correct (default 5), in a row or in total, spread over at least M days (default 2). Set in Settings; re-scored live.
 - New words come in list order. `otherPct` (Settings → 'Words from the other area', 0–50 %) sets how many come from the other domain; default 0 % for Everyday focus, 20 % for Fach focus. At 0 % other-domain words are also left out of reviews.
-- Modes: German → English (typed or self-marked), English → German with article, der/die/das drill.
+- Modes: 1 typed DE→EN, 2 typed EN→DE (with article), 3 der/die/das, 4 multiple choice DE→EN, 5 multiple choice EN→DE (3 distractors from the same area, type and category where possible).
+- Order: `shuffle` shuffles each session; `newOrder` = mixed (random among the next ~100 most common, default), order, or random. Several focus areas are interleaved.
+- Cards show how often a word was seen; ⚠ warning when wrong ≥ 2 times and at least as often as right.
 - Points = correct answers + 10 × mastered words.
 
 ## Word list
-2,140 entries: 1,354 everyday words (roughly by frequency; ordering is a judgement, not corpus-derived) and 786 Fach Elektrotechnik terms.
+3,020 entries over 9 areas (Alltag 1,354 · Elektrotechnik 378 · Maschinenbau 256 · Regelung/Digital/Embedded 284 · Energie 185 · Informatik 158 · Mathe/Statistik 186 · ML & Data Science 126 · Hochschule 93). Everyday words roughly by frequency; ordering is a judgement, not corpus-derived.
 Articles and plurals were written by hand and may contain errors: fix them in the Words tab or via Edit in the app.
 
 ## Ideas / to do

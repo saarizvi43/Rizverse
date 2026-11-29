@@ -1,72 +1,93 @@
-/** @OnlyCurrentDoc */
 /**
- * Wortschatz Trainer: back end for the GitHub Pages app.
- * Paste this into Extensions → Apps Script of the "Wortschatz Trainer – Daten" sheet,
- * then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
- * PINs are stored only as salted hashes. Each player can write only their own data.
+ * Wortschatz Trainer: back end for the GitHub Pages app (v3, three files).
+ * Lives in the "Wortschatz – Konten & Einstellungen" sheet (Extensions → Apps Script).
+ *   Konten file (this one): Players, State
+ *   Logs file:              Attempts, Daily
+ *   Wortliste file:         one tab per subject area
+ * Deploy → Manage deployments → Edit → New version (keeps the same URL).
  */
 
-/* ===== EDIT THESE TWO LINES before deploying ===== */
-var ADMIN_NAME = '';            // your player name, e.g. 'Saad'. Only this player can change the word list.
-var ALLOWED_NAMES = [];         // everyone allowed to register, e.g. ['Saad', 'Bushra']
-/* ================================================== */
-var MAX_PLAYERS = 2;            // hard cap on accounts
-var TOKEN_DAYS = 180;           // sign-ins expire after this many days
-var MAX_FAILS = 5, LOCK_MIN = 15;
+/* ===== EDIT THESE LINES before deploying ===== */
+var ADMIN_NAME = '';            // your player name, e.g. 'Arslan'. Only this player can change the word list.
+var ALLOWED_NAMES = [];         // everyone allowed to register, e.g. ['Arslan', 'bushra']
+var WORDS_FILE_ID = '';         // ID of "Wortschatz – Wortliste" (the long part of its URL)
+var LOGS_FILE_ID = '';          // ID of "Wortschatz – Logs"
+/* ============================================== */
+var MAX_PLAYERS = 2, TOKEN_DAYS = 180, MAX_FAILS = 5, LOCK_MIN = 15, CHUNK = 45000;
 
-var TABS = {words: 'Words', attempts: 'Attempts', daily: 'Daily', players: 'Players', state: 'State'};
-var DOM_IN = {'everyday': 'alltag', 'fach elektrotechnik': 'elektro', 'alltag': 'alltag', 'elektro': 'elektro'};
+var TABS = {attempts: 'Attempts', daily: 'Daily', players: 'Players', state: 'State'};
+var WHERE = {attempts: 'logs', daily: 'logs', players: 'acc', state: 'acc'};
+// The number at the start of a word-list tab name is the area's fixed code.
+var AREA_CODES = {1: 'everyday', 2: 'elektro', 3: 'mechanik', 4: 'embedded', 5: 'energie', 6: 'informatik', 7: 'statistik', 8: 'mlds', 9: 'sonstiges'};
 var POS_IN = {noun: 'n', verb: 'v', adjective: 'adj', adverb: 'adv', preposition: 'prep', conjunction: 'conj', pronoun: 'pron', number: 'num', phrase: 'phr'};
 var POS_OUT = {n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', conj: 'conjunction', pron: 'pronoun', num: 'number', phr: 'phrase'};
-var MODE_NAMES = {1: 'German → English', 2: 'English → German', 3: 'der / die / das'};
-var CHUNK = 45000;
+var MODE_NAMES = {1: 'German → English', 2: 'English → German', 3: 'der / die / das', 4: 'Multiple choice DE → EN', 5: 'Multiple choice EN → DE'};
 
 function doGet(e) { return route_((e && e.parameter) || {}); }
-function doPost(e) {
-  var body = {};
-  try { body = JSON.parse(e.postData.contents); } catch (x) {}
-  return route_(body);
-}
+function doPost(e) { var b = {}; try { b = JSON.parse(e.postData.contents); } catch (x) {} return route_(b); }
 function route_(b) {
   try {
     var f = API[b.action];
     if (!f) return out_({ok: false, error: 'Unknown action'});
-    var res = f(b) || {};
-    res.ok = true;
-    return out_(res);
-  } catch (err) {
-    return out_({ok: false, error: String((err && err.message) || err)});
-  }
+    var res = f(b) || {}; res.ok = true; return out_(res);
+  } catch (err) { return out_({ok: false, error: String((err && err.message) || err)}); }
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-/* ---------- helpers ---------- */
-function ss_() { return SpreadsheetApp.getActive(); }
-function sheet_(k) { var s = ss_().getSheetByName(TABS[k]); if (!s) throw new Error('Missing tab: ' + TABS[k]); return s; }
+/* ---------- files and tabs ---------- */
+var BOOKS_ = {};
+function book_(which) {
+  if (BOOKS_[which]) return BOOKS_[which];
+  var id = which === 'logs' ? LOGS_FILE_ID : which === 'words' ? WORDS_FILE_ID : '';
+  if (which !== 'acc' && !id) throw new Error('Set ' + (which === 'logs' ? 'LOGS_FILE_ID' : 'WORDS_FILE_ID') + ' at the top of the script.');
+  return (BOOKS_[which] = which === 'acc' ? SpreadsheetApp.getActive() : SpreadsheetApp.openById(id));
+}
+function sheet_(k) { var s = book_(WHERE[k]).getSheetByName(TABS[k]); if (!s) throw new Error('Missing tab: ' + TABS[k]); return s; }
 function values_(k) { var v = sheet_(k).getDataRange().getValues(); var h = v.shift(); return {h: h, v: v}; }
 function col_(h, name) { var i = h.indexOf(name); if (i < 0) throw new Error('Missing column: ' + name); return i; }
+function tz_() { return book_('acc').getSpreadsheetTimeZone() || 'Europe/Berlin'; }
+function lock_() { var l = LockService.getScriptLock(); l.waitLock(25000); return l; }
+function json_(s, d) { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } }
+function areaCode_(name) {
+  var m = String(name).match(/^\s*(\d+)/);
+  if (m && AREA_CODES[m[1]]) return AREA_CODES[m[1]];
+  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'other';
+}
+function wordTabs_() { return book_('words').getSheets().filter(function (s) { return !/^(about|info|_)/i.test(s.getName()); }); }
+function wordRows_() {
+  var out = [];
+  wordTabs_().forEach(function (s) {
+    var v = s.getDataRange().getValues(), h = v.shift(); if (!h || h.indexOf('id') < 0) return;
+    var code = areaCode_(s.getName());
+    v.forEach(function (r, i) { out.push({sheet: s, row: i + 2, h: h, r: r, code: code, label: s.getName()}); });
+  });
+  return out;
+}
+
+/* ---------- security helpers ---------- */
 function secret_() {
   var p = PropertiesService.getScriptProperties(), s = p.getProperty('WST_SECRET');
   if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('WST_SECRET', s); }
   return s;
 }
 function hash_(s) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }
-function sig_(pid) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(pid, secret_())).replace(/=+$/, ''); }
+function sig_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(s, secret_())).replace(/=+$/, ''); }
 function ver_(pid) { return PropertiesService.getScriptProperties().getProperty('ver:' + pid) || '1'; }
 function token_(pid, exp) { exp = exp || String(Date.now() + TOKEN_DAYS * 864e5); return pid + '.' + exp + '.' + sig_(pid + '.' + exp + '.' + ver_(pid)); }
 function auth_(b) {
   var t = String(b.token || ''), parts = t.split('.');
   if (parts.length !== 3) throw new Error('auth');
-  var pid = parts[0], exp = parts[1];
-  if (!pid || Number(exp) < Date.now() || token_(pid, exp) !== t) throw new Error('auth');
-  return pid;
+  if (!parts[0] || Number(parts[1]) < Date.now() || token_(parts[0], parts[1]) !== t) throw new Error('auth');
+  return parts[0];
 }
-function isAdmin_(pid) {
-  var p = findPlayerRow_(pid);
-  return !!p && !!ADMIN_NAME && String(p.r[col_(p.h, 'name')]).toLowerCase() === ADMIN_NAME.toLowerCase();
+function findPlayerRow_(pid) {
+  var d = values_('players'), c = col_(d.h, 'player_id');
+  for (var i = 0; i < d.v.length; i++) if (String(d.v[i][c]) === pid) return {row: i + 2, r: d.v[i], h: d.h};
+  return null;
 }
+function isAdmin_(pid) { var p = findPlayerRow_(pid); return !!p && !!ADMIN_NAME && String(p.r[col_(p.h, 'name')]).toLowerCase() === ADMIN_NAME.toLowerCase(); }
 function requireAdmin_(b) { var pid = auth_(b); if (!isAdmin_(pid)) throw new Error('Only the admin can change the word list.'); return pid; }
-/** Text written to the Sheet must never become a formula. */
+/** Text written to a Sheet must never become a formula. */
 function safe_(v) { if (typeof v !== 'string') return v; v = v.slice(0, 500); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function failKey_(name) { return 'fail:' + name.toLowerCase(); }
 function checkLock_(name) {
@@ -80,19 +101,11 @@ function noteFail_(name, f) {
   PropertiesService.getScriptProperties().setProperty(failKey_(name), JSON.stringify(f));
 }
 function clearFail_(name) { PropertiesService.getScriptProperties().deleteProperty(failKey_(name)); }
-function tz_() { return ss_().getSpreadsheetTimeZone() || 'Europe/Berlin'; }
-function lock_() { var l = LockService.getScriptLock(); l.waitLock(25000); return l; }
-function json_(s, d) { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } }
-function findPlayerRow_(pid) {
-  var d = values_('players'), c = col_(d.h, 'player_id');
-  for (var i = 0; i < d.v.length; i++) if (String(d.v[i][c]) === pid) return {row: i + 2, r: d.v[i], h: d.h};
-  return null;
-}
 function playerList_() {
   var d = values_('players'), h = d.h;
   return d.v.filter(function (r) { return r[col_(h, 'player_id')]; }).map(function (r) {
     var s = json_(r[col_(h, 'settings_json')], {}), sm = json_(r[col_(h, 'summary_json')], {});
-    return {id: String(r[col_(h, 'player_id')]), name: String(r[col_(h, 'name')]), settings: {nick: s.nick || '', goal: s.goal, goalDate: s.goalDate, focus: s.focus, masteryCount: s.masteryCount, inARow: s.inARow, minDays: s.minDays}, summary: sm};
+    return {id: String(r[col_(h, 'player_id')]), name: String(r[col_(h, 'name')]), settings: {nick: s.nick || '', goal: s.goal, goalDate: s.goalDate, focus: s.focus, areas: s.areas, otherPct: s.otherPct, masteryCount: s.masteryCount, inARow: s.inARow, minDays: s.minDays}, summary: sm};
   });
 }
 
@@ -101,14 +114,17 @@ var API = {
   ping: function () { return {time: new Date().toISOString()}; },
 
   words: function () {
-    var d = values_('words'), h = d.h;
-    var ix = {id: col_(h, 'id'), d: col_(h, 'domain'), cat: col_(h, 'category'), pos: col_(h, 'type'), art: col_(h, 'article'), de: col_(h, 'german'), pl: col_(h, 'plural'), en: col_(h, 'english'), ord: col_(h, 'order'), act: col_(h, 'active')};
-    var rows = d.v.filter(function (r) { return r[ix.id] && r[ix.de] && r[ix.en] && String(r[ix.act]).toUpperCase() !== 'FALSE'; });
-    rows.sort(function (a, b) { return (DOM_IN[String(a[ix.d]).toLowerCase()] || '').localeCompare(DOM_IN[String(b[ix.d]).toLowerCase()] || '') || (Number(a[ix.ord]) || 1e9) - (Number(b[ix.ord]) || 1e9); });
-    return {words: rows.map(function (r) {
-      var pos = String(r[ix.pos]).toLowerCase().trim();
-      return [String(r[ix.id]), DOM_IN[String(r[ix.d]).toLowerCase().trim()] || 'alltag', String(r[ix.cat]), POS_IN[pos] || pos || 'phr', String(r[ix.art]).toLowerCase().trim(), String(r[ix.de]).trim(), String(r[ix.pl]).trim(), String(r[ix.en]).trim()];
-    }), sheetUrl: ss_().getUrl()};
+    var areas = [], seen = {}, words = [];
+    wordRows_().forEach(function (x) {
+      if (!seen[x.code]) { seen[x.code] = 1; areas.push([x.code, x.label]); }
+      var h = x.h, r = x.r, g = function (k) { var i = h.indexOf(k); return i < 0 ? '' : r[i]; };
+      if (!g('id') || !g('german') || !g('english') || String(g('active')).toUpperCase() === 'FALSE') return;
+      var pos = String(g('type')).toLowerCase().trim();
+      words.push({o: Number(g('order')) || 1e9, w: [String(g('id')), x.code, String(g('category')), POS_IN[pos] || pos || 'phr', String(g('article')).toLowerCase().trim(), String(g('german')).trim(), String(g('plural')).trim(), String(g('english')).trim()]});
+    });
+    var idx = {}; areas.forEach(function (a, i) { idx[a[0]] = i; });
+    words.sort(function (a, b) { return idx[a.w[1]] - idx[b.w[1]] || a.o - b.o; });
+    return {areas: areas, words: words.map(function (x) { return x.w; }), sheetUrl: book_('words').getUrl()};
   },
 
   login: function (b) {
@@ -141,16 +157,12 @@ var API = {
     } finally { l.releaseLock(); }
   },
 
-  logoutAll: function (b) {
-    var pid = auth_(b), p = PropertiesService.getScriptProperties();
-    p.setProperty('ver:' + pid, String(Number(ver_(pid)) + 1));
-    return {done: true};
-  },
+  logoutAll: function (b) { var pid = auth_(b); PropertiesService.getScriptProperties().setProperty('ver:' + pid, String(Number(ver_(pid)) + 1)); return {done: true}; },
 
   load: function (b) {
     var pid = auth_(b), p = findPlayerRow_(pid);
     if (!p) throw new Error('auth');
-    return {player_id: pid, isAdmin: isAdmin_(pid), name: String(p.r[col_(p.h, 'name')]), settings: json_(p.r[col_(p.h, 'settings_json')], {}), summary: json_(p.r[col_(p.h, 'summary_json')], {}), state: readState_(pid), players: playerList_(), sheetUrl: ss_().getUrl()};
+    return {player_id: pid, isAdmin: isAdmin_(pid), name: String(p.r[col_(p.h, 'name')]), settings: json_(p.r[col_(p.h, 'settings_json')], {}), summary: json_(p.r[col_(p.h, 'summary_json')], {}), state: readState_(pid), players: playerList_()};
   },
 
   sync: function (b) {
@@ -158,8 +170,7 @@ var API = {
     try {
       var p = findPlayerRow_(pid); if (!p) throw new Error('auth');
       var pname = String(p.r[col_(p.h, 'name')]), tz = tz_();
-      var atts = Array.isArray(b.attempts) ? b.attempts.slice(0, 2000) : [];
-      var added = 0;
+      var atts = Array.isArray(b.attempts) ? b.attempts.slice(0, 2000) : [], added = 0;
       if (atts.length) {
         var A = sheet_('attempts'), last = A.getLastRow(), seen = {};
         if (last > 1) {
@@ -168,11 +179,10 @@ var API = {
         }
         var W = wordMap_(), rows = [], perDay = {};
         atts.forEach(function (a) {
-          var ts = Number(a[0]), id = String(a[1]); if (!ts || !id || seen[ts + ':' + id]) return;
+          var ts = Number(a[0]), id = String(a[1]); if (!ts || !id || seen[ts + ':' + id] || !W[id] || ts > Date.now() + 864e5) return;
           seen[ts + ':' + id] = 1;
-          var dt = new Date(ts), day = Utilities.formatDate(dt, tz, 'yyyy-MM-dd'), w = W[id] || {};
-          if (!W[id] || ts > Date.now() + 864e5) return;
-          rows.push([dt, day, pid, safe_(pname), id, safe_(String(w.de || '')), safe_(String(w.en || '')), MODE_NAMES[a[2]] || '', a[3] ? true : false, Math.max(0, Math.min(3600, Math.round(Number(a[4]) / 100) / 10)) || 0]);
+          var dt = new Date(ts), day = Utilities.formatDate(dt, tz, 'yyyy-MM-dd'), w = W[id];
+          rows.push([dt, day, pid, safe_(pname), id, safe_(String(w.de)), safe_(String(w.en)), MODE_NAMES[a[2]] || '', a[3] ? true : false, Math.max(0, Math.min(3600, Math.round(Number(a[4]) / 100) / 10)) || 0]);
           var pd = perDay[day] = perDay[day] || {n: 0, c: 0}; pd.n++; if (a[3]) pd.c++;
         });
         if (rows.length) {
@@ -182,7 +192,7 @@ var API = {
           updateDaily_(pid, pname, perDay, b.summary && b.summary.mastered);
         }
       } else if (b.summary && typeof b.summary.mastered === 'number') {
-        var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), o = {}; o[today] = {n: 0, c: 0};
+        var o = {}; o[Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')] = {n: 0, c: 0};
         updateDaily_(pid, pname, o, b.summary.mastered, true);
       }
       if (b.state && typeof b.state === 'object') writeState_(pid, b.state);
@@ -191,14 +201,13 @@ var API = {
       if (b.summary) {
         var s = b.summary;
         if (JSON.stringify(s).length > 5000) throw new Error('Summary too large.');
-        // points come from the server's own count of correct answers, not from the app
         var dd = values_('daily'), correctTotal = 0, shownTotal = 0;
         dd.v.forEach(function (x) { if (String(x[col_(dd.h, 'player_id')]) === pid) { correctTotal += Number(x[col_(dd.h, 'correct')]) || 0; shownTotal += Number(x[col_(dd.h, 'answers')]) || 0; } });
         s.mastered = Math.max(0, Math.min(Number(s.mastered) || 0, 100000));
         s.correct = correctTotal; s.shown = shownTotal; s.points = correctTotal + s.mastered * 10;
         r[col_(h, 'summary_json')] = JSON.stringify(s);
-        r[col_(h, 'points')] = s.points || 0; r[col_(h, 'mastered')] = s.mastered || 0; r[col_(h, 'correct')] = s.correct || 0;
-        r[col_(h, 'shown')] = s.shown || 0; r[col_(h, 'streak')] = s.streak || 0;
+        r[col_(h, 'points')] = s.points; r[col_(h, 'mastered')] = s.mastered; r[col_(h, 'correct')] = s.correct;
+        r[col_(h, 'shown')] = s.shown; r[col_(h, 'streak')] = Number(s.streak) || 0;
         r[col_(h, 'last_active')] = s.lastActive ? Utilities.formatDate(new Date(s.lastActive * 864e5), 'UTC', 'yyyy-MM-dd') : '';
       }
       r[col_(h, 'updated')] = new Date();
@@ -227,23 +236,27 @@ var API = {
     if (!list.length) return {added: 0};
     var l = lock_();
     try {
-      var S = sheet_('words'), d = values_('words'), h = d.h, have = {}, maxOrd = {alltag: 0, elektro: 0};
-      d.v.forEach(function (r) {
-        var dom = DOM_IN[String(r[col_(h, 'domain')]).toLowerCase()] || 'alltag';
-        have[dom + '|' + String(r[col_(h, 'german')]).trim()] = 1;
-        maxOrd[dom] = Math.max(maxOrd[dom], Number(r[col_(h, 'order')]) || 0);
+      var tabs = {}, have = {}, maxOrd = {};
+      wordTabs_().forEach(function (s) { tabs[areaCode_(s.getName())] = s; });
+      wordRows_().forEach(function (x) {
+        var g = function (k) { var i = x.h.indexOf(k); return i < 0 ? '' : x.r[i]; };
+        have[x.code + '|' + String(g('german')).trim()] = 1;
+        maxOrd[x.code] = Math.max(maxOrd[x.code] || 0, Number(g('order')) || 0);
       });
-      var rows = [], ids = [], stamp = Date.now().toString(36);
+      var byTab = {}, ids = [], stamp = Date.now().toString(36), added = 0;
       list.forEach(function (w, i) {
-        var dom = w.d === 'elektro' ? 'elektro' : 'alltag', de = String(w.de || '').trim(), en = String(w.en || '').trim();
-        if (!de || !en || have[dom + '|' + de]) return;
-        have[dom + '|' + de] = 1;
+        var code = tabs[w.d] ? w.d : 'everyday', de = String(w.de || '').trim(), en = String(w.en || '').trim();
+        if (!tabs[code] || !de || !en || have[code + '|' + de]) return;
+        have[code + '|' + de] = 1;
         var id = 'c' + stamp + i; ids.push(id);
+        var s = tabs[code], h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0];
         var art = ['der', 'die', 'das'].indexOf(String(w.art || '')) >= 0 ? w.art : '';
-        rows.push(h.map(function (k) { return ({id: id, domain: dom === 'elektro' ? 'Fach Elektrotechnik' : 'Everyday', category: safe_(String(w.cat || 'My words')), type: POS_OUT[w.pos] || 'phrase', article: art, german: safe_(de), plural: safe_(String(w.pl || '')), english: safe_(en), order: ++maxOrd[dom], active: true})[k]; }));
+        maxOrd[code] = (maxOrd[code] || 0) + 1;
+        (byTab[code] = byTab[code] || []).push(h.map(function (k) { return ({id: id, category: safe_(String(w.cat || 'My words')), type: POS_OUT[w.pos] || 'phrase', article: art, german: safe_(de), plural: safe_(String(w.pl || '')), english: safe_(en), order: maxOrd[code], active: true})[k]; }));
+        added++;
       });
-      if (rows.length) S.getRange(S.getLastRow() + 1, 1, rows.length, h.length).setValues(rows);
-      return {added: rows.length, ids: ids};
+      Object.keys(byTab).forEach(function (c) { var s = tabs[c], rows = byTab[c]; s.getRange(s.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows); });
+      return {added: added, ids: ids};
     } finally { l.releaseLock(); }
   },
 
@@ -251,17 +264,18 @@ var API = {
     requireAdmin_(b);
     var l = lock_();
     try {
-      var S = sheet_('words'), d = values_('words'), h = d.h, ci = col_(h, 'id');
-      for (var i = 0; i < d.v.length; i++) if (String(d.v[i][ci]) === String(b.id)) {
-        var r = d.v[i].slice(), w = b.word || {};
-        if (b.hide) r[col_(h, 'active')] = false;
+      var rows = wordRows_();
+      for (var i = 0; i < rows.length; i++) {
+        var x = rows[i], h = x.h, ci = h.indexOf('id');
+        if (String(x.r[ci]) !== String(b.id)) continue;
+        var r = x.r.slice(), w = b.word || {}, set = function (k, v) { var j = h.indexOf(k); if (j >= 0) r[j] = v; };
+        if (b.hide) set('active', false);
         else {
-          if (w.de) r[col_(h, 'german')] = safe_(String(w.de)); if (w.en) r[col_(h, 'english')] = safe_(String(w.en));
-          r[col_(h, 'article')] = ['der', 'die', 'das'].indexOf(String(w.art || '')) >= 0 ? w.art : ''; r[col_(h, 'plural')] = safe_(String(w.pl || ''));
-          if (w.cat) r[col_(h, 'category')] = safe_(String(w.cat)); if (w.pos && POS_OUT[w.pos]) r[col_(h, 'type')] = POS_OUT[w.pos];
-          if (w.d) r[col_(h, 'domain')] = w.d === 'elektro' ? 'Fach Elektrotechnik' : 'Everyday';
+          if (w.de) set('german', safe_(String(w.de))); if (w.en) set('english', safe_(String(w.en)));
+          set('article', ['der', 'die', 'das'].indexOf(String(w.art || '')) >= 0 ? w.art : ''); set('plural', safe_(String(w.pl || '')));
+          if (w.cat) set('category', safe_(String(w.cat))); if (w.pos && POS_OUT[w.pos]) set('type', POS_OUT[w.pos]);
         }
-        S.getRange(i + 2, 1, 1, r.length).setValues([r]);
+        x.sheet.getRange(x.row, 1, 1, r.length).setValues([r]);
         return {updated: 1};
       }
       throw new Error('Word not found.');
@@ -271,28 +285,28 @@ var API = {
 
 /* ---------- storage details ---------- */
 function wordMap_() {
-  var d = values_('words'), h = d.h, m = {};
-  d.v.forEach(function (r) { m[String(r[col_(h, 'id')])] = {de: (r[col_(h, 'article')] ? r[col_(h, 'article')] + ' ' : '') + r[col_(h, 'german')], en: r[col_(h, 'english')]}; });
+  var m = {};
+  wordRows_().forEach(function (x) {
+    var g = function (k) { var i = x.h.indexOf(k); return i < 0 ? '' : x.r[i]; };
+    m[String(g('id'))] = {de: (g('article') ? g('article') + ' ' : '') + g('german'), en: g('english')};
+  });
   return m;
 }
 function readState_(pid) {
   var d = values_('state'), h = d.h;
   for (var i = 0; i < d.v.length; i++) if (String(d.v[i][0]) === pid) {
-    var s = '';
-    for (var k = 1; k <= 5; k++) s += String(d.v[i][col_(h, 'part' + k)] || '');
+    var s = ''; for (var k = 1; k <= 5; k++) s += String(d.v[i][col_(h, 'part' + k)] || '');
     return json_(s, {});
   }
   return {};
 }
 function writeState_(pid, obj) {
   var s = JSON.stringify(obj), parts = [];
-  for (var k = 0; k < 5; k++) parts.push(s.slice(k * CHUNK, (k + 1) * CHUNK));
   if (s.length > 5 * CHUNK) throw new Error('Progress data is too large for the State tab.');
+  for (var k = 0; k < 5; k++) parts.push(s.slice(k * CHUNK, (k + 1) * CHUNK));
   var S = sheet_('state'), d = values_('state'), row = [pid, new Date()].concat(parts);
-  for (var i = 0; i < d.v.length; i++) if (String(d.v[i][0]) === pid) {
-    var cell = S.getRange(i + 2, 1, 1, row.length); cell.setNumberFormat('@'); cell.setValues([row]); return;
-  }
-  var r = S.getLastRow() + 1, rg = S.getRange(r, 1, 1, row.length); rg.setNumberFormat('@'); rg.setValues([row]);
+  for (var i = 0; i < d.v.length; i++) if (String(d.v[i][0]) === pid) { var c = S.getRange(i + 2, 1, 1, row.length); c.setNumberFormat('@'); c.setValues([row]); return; }
+  var rg = S.getRange(S.getLastRow() + 1, 1, 1, row.length); rg.setNumberFormat('@'); rg.setValues([row]);
 }
 function updateDaily_(pid, pname, perDay, mastered, onlyMastered) {
   var S = sheet_('daily'), d = values_('daily'), h = d.h, tz = tz_();
@@ -315,21 +329,46 @@ function updateDaily_(pid, pname, perDay, mastered, onlyMastered) {
 }
 function recent_(pid, n) {
   var A = sheet_('attempts'), last = A.getLastRow(); if (last < 2) return [];
-  var k = Math.min(1500, last - 1), v = A.getRange(last - k + 1, 1, k, 10).getValues(), out = [];
-  var modes = {}; Object.keys(MODE_NAMES).forEach(function (m) { modes[MODE_NAMES[m]] = Number(m); });
+  var k = Math.min(1500, last - 1), v = A.getRange(last - k + 1, 1, k, 10).getValues(), out = [], modes = {};
+  Object.keys(MODE_NAMES).forEach(function (m) { modes[MODE_NAMES[m]] = Number(m); });
   for (var i = v.length - 1; i >= 0 && out.length < n; i--) if (String(v[i][2]) === pid) out.push([new Date(v[i][0]).getTime(), String(v[i][4]), modes[v[i][7]] || 0, v[i][8] === true ? 1 : 0, Math.round(Number(v[i][9]) * 1000)]);
   return out;
 }
 
-/** Run this once from the editor to check the tabs and grant permissions. */
+/* ---------- one-time setup ---------- */
+/** Run once after filling in the lines at the top. Checks all three files and prints the invite code. */
 function setup() {
-  Object.keys(TABS).forEach(function (k) { sheet_(k); });
-  secret_();
   if (!ADMIN_NAME || !ALLOWED_NAMES.length) throw new Error('Fill in ADMIN_NAME and ALLOWED_NAMES at the top of the script first.');
+  ['players', 'state', 'attempts', 'daily'].forEach(function (k) { sheet_(k); });
+  var tabs = wordTabs_().map(function (s) { return s.getName() + ' → ' + areaCode_(s.getName()); });
+  secret_();
   var p = PropertiesService.getScriptProperties(), code = p.getProperty('INVITE_CODE');
   if (!code) { code = Utilities.getUuid().replace(/-/g, '').slice(0, 6).toUpperCase(); p.setProperty('INVITE_CODE', code); }
-  Logger.log('All tabs found. Words: ' + (sheet_('words').getLastRow() - 1) + '.');
+  Logger.log('Word-list areas: ' + tabs.join(' | '));
   Logger.log('Admin: ' + ADMIN_NAME + '. Allowed: ' + ALLOWED_NAMES.join(', ') + '. Max players: ' + MAX_PLAYERS + '.');
   Logger.log('INVITE CODE for creating a player: ' + code + '  (keep it private; run newInviteCode() to change it)');
 }
 function newInviteCode() { PropertiesService.getScriptProperties().deleteProperty('INVITE_CODE'); setup(); }
+
+/** Run once: moves the old Attempts and Daily tabs from this file into the Logs file, then removes the old Words, Attempts and Daily tabs here. */
+function migrate() {
+  var acc = book_('acc'), logs = book_('logs');
+  ['Attempts', 'Daily'].forEach(function (name) {
+    var src = acc.getSheetByName(name); if (!src) return;
+    var dst = logs.getSheetByName(name), v = src.getDataRange().getValues(); v.shift();
+    if (dst.getLastRow() > 1) throw new Error('The Logs file already has data in ' + name + '. Nothing was moved.');
+    if (v.length) {
+      dst.getRange(2, 1, v.length, v[0].length).setValues(v);
+      if (name === 'Attempts') dst.getRange(2, 1, v.length, 1).setNumberFormat('yyyy-mm-dd hh:mm:ss');
+      if (name === 'Daily') { dst.getRange(2, 3, v.length, 1).setNumberFormat('@'); dst.getRange(2, 6, v.length, 1).setNumberFormat('0%'); }
+    }
+    Logger.log('Moved ' + v.length + ' rows of ' + name + ' to the Logs file.');
+  });
+  ['Words', 'Attempts', 'Daily'].forEach(function (name) { var s = acc.getSheetByName(name); if (s) acc.deleteSheet(s); });
+  var about = acc.getSheetByName('About');
+  if (about) {
+    about.clear();
+    about.getRange(1, 1, 4, 1).setValues([['Wortschatz Trainer: accounts and settings'], ['Players: accounts, settings and summaries (PINs stored only as hashes). State: each player’s per-word progress as JSON; do not edit by hand.'], ['The word list is in “Wortschatz – Wortliste”, the answer logs are in “Wortschatz – Logs”.'], ['The Apps Script attached to this file connects all three to the app.']]);
+  }
+  Logger.log('Done. This file now holds only Players, State and About.');
+}

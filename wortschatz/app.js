@@ -9,12 +9,12 @@ const fmtDay = n => new Date(n * 864e5).toLocaleDateString('en-GB', {day: 'numer
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3200); }
 
-const DEF = {nick: '', focus: 'alltag', mix: 80, masteryCount: 5, inARow: true, minDays: 2, session: 20, newPerDay: 15,
-  modes: {de2en: true, en2de: true, art: true}, answer: 'typed', typos: true, voice: 'claude:buttery', rate: 0.9, autoSpeak: false,
+const DEF = {nick: '', areas: ['everyday'], shuffle: true, newOrder: 'mixed', masteryCount: 5, inARow: true, minDays: 2, session: 20, newPerDay: 15,
+  modes: {de2en: true, en2de: true, art: true, mc1: true, mc2: true}, answer: 'typed', typos: true, voice: 'claude:buttery', rate: 0.9, autoSpeak: false,
   goal: 300, goalDate: '2027-05-31'};
 const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
 // word state: [shown, correct, wrong, streak, box, due, lastSeen, streakDays, lastStreakDay, correctDays, lastCorrectDay]
-const MODES = {1: 'German → English', 2: 'English → German', 3: 'der / die / das'};
+const MODES = {1: 'German → English', 2: 'English → German', 3: 'der / die / das', 4: 'Multiple choice: German → English', 5: 'Multiple choice: English → German'};
 
 let uid = null, tts = null, XLSXlib = null, token = null, sheetUrl = '', isAdmin = false;
 let WORDS = [], BYID = {};
@@ -33,8 +33,12 @@ let players = [], names = {};
 let view = 'practice';
 
 /* ---------- words ---------- */
-function setWords(rows) {
-  WORDS = rows.map(r => ({id: r[0], d: r[1], cat: r[2], pos: r[3], art: r[4], de: r[5], pl: r[6], en: r[7]}));
+let AREAS = [], AREA_LABEL = {};
+const LEGACY_AREA = {alltag: 'everyday'};
+function setWords(rows, areas) {
+  if (!areas) { const seen = [...new Set(rows.map(r => LEGACY_AREA[r[1]] || r[1]))]; areas = seen.map(c => [c, ({everyday: '1 Alltag', elektro: '2 Elektrotechnik'})[c] || c]); }
+  if (areas) { AREAS = areas; AREA_LABEL = Object.fromEntries(areas.map(a => [a[0], a[1].replace(/^\s*\d+\s*/, '')])); }
+  WORDS = rows.map(r => ({id: r[0], d: LEGACY_AREA[r[1]] || r[1], cat: r[2], pos: r[3], art: r[4], de: r[5], pl: r[6], en: r[7]}));
   BYID = {}; WORDS.forEach((w, i) => { w.i = i; BYID[w.id] = w; });
 }
 const deFull = w => (w.pos === 'n' && w.art ? w.art + ' ' : '') + w.de;
@@ -109,29 +113,70 @@ function record(id, ok, mode, ms) {
   markDirty();
 }
 
+/* ---------- settings from older versions ---------- */
+function normSettings(o) {
+  const s = {...DEF, ...(o || {}), modes: {...DEF.modes, ...((o || {}).modes || {})}};
+  if (!Array.isArray(s.areas) || !s.areas.length || (o && !o.areas && o.focus)) s.areas = o && o.focus === 'elektro' ? ['elektro'] : ['everyday'];
+  s.areas = s.areas.map(x => LEGACY_AREA[x] || x);
+  delete s.focus; delete s.mix;
+  return s;
+}
+const shuffleArr = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+
 /* ---------- session building (spaced repetition + focus mix) ---------- */
 let queue = [], cur = null, sessionDone = 0, sessionRight = 0, shownAt = 0, answered = false, extra = false;
-const otherPct = () => typeof S.otherPct === 'number' ? S.otherPct : (S.focus === 'alltag' ? 0 : 20);
-const inScope = w => otherPct() > 0 || w.d === S.focus;
+const otherPct = () => typeof S.otherPct === 'number' ? S.otherPct : (S.areas.length === 1 && S.areas[0] === 'everyday' ? 0 : 20);
+const inFocus = w => S.areas.includes(w.d);
+const inScope = w => otherPct() > 0 || inFocus(w);
 function newLeftToday() { const t = dayNum(); return Math.max(0, S.newPerDay - (summary.newDay === t ? summary.newCount || 0 : 0)); }
 function dueWords() { const t = dayNum(); return WORDS.filter(w => state[w.id] && state[w.id][5] <= t && inScope(w)).sort((a, b) => state[a.id][5] - state[b.id][5] || state[a.id][4] - state[b.id][4]); }
+function orderPool(list, n) {
+  // interleave the chosen areas so several focus areas mix, keeping each area's frequency order
+  const by = {}; list.forEach(w => (by[w.d] ||= []).push(w));
+  const keys = Object.keys(by), out = [];
+  for (let k = 0; out.length < list.length; k++) for (const d of keys) if (by[d][k]) out.push(by[d][k]);
+  if (S.newOrder === 'random') return shuffleArr(out).slice(0, n);
+  if (S.newOrder === 'mixed') return shuffleArr(out.slice(0, Math.max(n * 5, 100))).slice(0, n);
+  return out.slice(0, n);
+}
 function pickNew(n) {
   const fresh = WORDS.filter(w => !state[w.id]);
-  const F = fresh.filter(w => w.d === S.focus), O = fresh.filter(w => w.d !== S.focus);
-  const r = 1 - otherPct() / 100, out = []; let f = 0;
-  for (let i = 0; i < n && (F.length || (O.length && r < 1)); i++) {
-    const wantF = (f / (i + 1)) < r;
-    if ((wantF && F.length) || !O.length || r >= 1) { if (!F.length) break; out.push(F.shift()); f++; } else out.push(O.shift());
+  const nOther = Math.round(n * otherPct() / 100);
+  const F = orderPool(fresh.filter(inFocus), n), O = nOther ? orderPool(fresh.filter(w => !inFocus(w)), nOther) : [];
+  const out = [], r = 1 - otherPct() / 100; let f = 0;
+  for (let i = 0; i < n && (F.length || O.length); i++) {
+    if (((f / (i + 1)) < r && F.length) || !O.length) { if (!F.length) break; out.push(F.shift()); f++; } else out.push(O.shift());
   }
   return out;
 }
-function chooseMode(w) {
+function enabledModes(w) {
   const m = [];
   if (S.modes.de2en) m.push(1);
   if (S.modes.en2de) m.push(2);
   if (S.modes.art && w.pos === 'n' && w.art) m.push(3);
-  if (!state[w.id] && m.includes(1)) return 1;
-  return m.length ? m[Math.floor(Math.random() * m.length)] : 1;
+  if (S.modes.mc1) m.push(4);
+  if (S.modes.mc2) m.push(5);
+  return m.length ? m : [1];
+}
+function chooseMode(w) {
+  const m = enabledModes(w);
+  if (!state[w.id]) { const easy = m.filter(x => x === 1 || x === 4); if (easy.length) return easy[Math.floor(Math.random() * easy.length)]; }
+  return m[Math.floor(Math.random() * m.length)];
+}
+function retryMode(w, mode) {
+  const m = enabledModes(w), pref = {1: [2, 5, 4], 2: [1, 4, 5], 3: [3], 4: [5, 1, 2], 5: [4, 2, 1]}[mode] || [1];
+  return pref.find(x => m.includes(x)) || mode;
+}
+function distractors(w, field) {
+  const val = x => field === 'de' ? deFull(x) : x.en;
+  const used = new Set([val(w).toLowerCase()]);
+  const tiers = [WORDS.filter(x => x.d === w.d && x.pos === w.pos && x.cat === w.cat), WORDS.filter(x => x.d === w.d && x.pos === w.pos), WORDS.filter(x => x.pos === w.pos), WORDS];
+  const out = [];
+  for (const t of tiers) {
+    for (const x of shuffleArr(t.slice())) { const v = val(x); if (out.length >= 3) break; if (x.id !== w.id && !used.has(v.toLowerCase())) { used.add(v.toLowerCase()); out.push(v); } }
+    if (out.length >= 3) break;
+  }
+  return out;
 }
 function buildSession(more) {
   const size = S.session;
@@ -143,6 +188,7 @@ function buildSession(more) {
     const ahead = WORDS.filter(w => state[w.id] && state[w.id][5] > t && !list.includes(w) && inScope(w)).sort((a, b) => state[a.id][5] - state[b.id][5]);
     list = list.concat(ahead.slice(0, size - list.length));
   }
+  if (S.shuffle) shuffleArr(list);
   queue = list.map(w => ({id: w.id, mode: chooseMode(w), retry: 0}));
   sessionDone = 0; sessionRight = 0; extra = !!more;
 }
@@ -235,7 +281,7 @@ function nextCard(keep) {
   const w = BYID[cur.id]; if (!w) { cur = null; return nextCard(); }
   const s = state[w.id];
   const tag = !s ? '<span class="chip">new word</span>' : isMastered(s) ? '<span class="chip ok">mastered</span>' : `<span class="chip">box ${s[4]}</span>`;
-  const dom = w.d === 'elektro' ? 'Fach Elektrotechnik' : 'Everyday';
+  const dom = AREA_LABEL[w.d] || w.d;
   let prompt = '', hint = '', answer = '';
   const typed = S.answer === 'typed';
   if (cur.mode === 1) {
@@ -244,13 +290,20 @@ function nextCard(keep) {
   } else if (cur.mode === 2) {
     prompt = esc(w.en); hint = `${esc(w.cat)} · ${dom}${w.pos === 'n' ? ' · noun: include der/die/das' : ''}`;
     answer = typed ? inputBlock(w.pos === 'n' ? 'e.g. der Widerstand' : 'Type the German word') + umlauts() : revealBlock();
+  } else if (cur.mode === 4 || cur.mode === 5) {
+    const de2en = cur.mode === 4, right = de2en ? w.en : deFull(w);
+    prompt = esc(de2en ? deFull(w) : w.en); hint = `${esc(w.cat)} · ${dom} · choose the ${de2en ? 'English meaning' : 'German word'}`;
+    cur.opts = cur.opts || shuffleArr([right, ...distractors(w, de2en ? 'en' : 'de')]);
+    answer = `<div class="mc">${cur.opts.map((o, i) => `<button class="ghost" data-mc="${i}" lang="${de2en ? 'en' : 'de'}"><span class="k">${i + 1}</span>${esc(o)}</button>`).join('')}</div>`;
   } else {
     prompt = esc(w.de); hint = `Which article? · ${esc(w.en)}`;
     answer = `<div class="arts">${['der', 'die', 'das'].map((a, i) => `<button class="ghost" data-art="${a}">${a}<span class="small muted" style="display:block;font-size:12px">key ${i + 1}</span></button>`).join('')}</div>`;
   }
-  const sayFirst = cur.mode === 1 ? deFull(w) : cur.mode === 3 ? w.de : '';
+  const sayFirst = cur.mode === 1 || cur.mode === 4 ? deFull(w) : cur.mode === 3 ? w.de : '';
   area.innerHTML = `<div class="card flip"><div class="mode"><span>${MODES[cur.mode]}</span><span>${tag}</span></div>
-    <div class="prompt" lang="${cur.mode === 2 ? 'en' : 'de'}">${prompt}</div><div class="hint">${hint}</div>
+    <div class="prompt" lang="${cur.mode === 2 || cur.mode === 5 ? 'en' : 'de'}">${prompt}</div><div class="hint">${hint}</div>
+    ${s ? `<div class="seen">Seen ${s[0]}× before · right ${s[1]}× · wrong ${s[2]}×</div>` : ''}
+    ${s && s[2] >= 2 && s[2] >= s[1] ? `<div class="warn" role="note">⚠ Tricky word: you got it wrong ${s[2]} of ${s[0]} times. Take your time.</div>` : ''}
     ${sayFirst ? `<div style="margin-bottom:18px">${speakBtn(sayFirst)}</div>` : ''}
     <div class="answer" id="ans">${answer}</div><div id="fb"></div></div>`;
   shownAt = performance.now();
@@ -261,12 +314,18 @@ const inputBlock = ph => `<form id="af" class="row" autocomplete="off"><input id
 const revealBlock = () => `<div class="row"><button id="reveal">Show answer</button></div>`;
 const umlauts = () => `<div class="umlauts">${['ä', 'ö', 'ü', 'ß'].map(c => `<button type="button" data-ch="${c}" aria-label="Insert ${c}">${c}</button>`).join('')}</div>`;
 
+function answerMC(i) {
+  if (answered) return;
+  const w = BYID[cur.id], right = cur.mode === 4 ? w.en : deFull(w), pick = cur.opts[i];
+  document.querySelectorAll('[data-mc]').forEach(btn => { const o = cur.opts[+btn.dataset.mc]; btn.classList.toggle('right', o === right); btn.classList.toggle('wrongpick', +btn.dataset.mc === i && o !== right); });
+  finish(pick === right, {given: pick});
+}
 function finish(ok, info) {
   if (answered) return; answered = true;
   const w = BYID[cur.id], ms = performance.now() - shownAt;
   record(w.id, ok, cur.mode, ms);
   sessionDone++; if (ok) sessionRight++;
-  if (!ok && cur.retry < 1) { queue.splice(Math.min(3, queue.length), 0, {id: cur.id, mode: cur.mode === 3 ? 3 : 1 + (cur.mode % 2), retry: cur.retry + 1}); }
+  if (!ok && cur.retry < 1) { queue.splice(Math.min(3, queue.length), 0, {id: cur.id, mode: retryMode(w, cur.mode), retry: cur.retry + 1}); }
   showFeedback(ok, info || {}, w);
 }
 function showFeedback(ok, info, w) {
@@ -306,6 +365,7 @@ document.addEventListener('click', e => {
   if (b.dataset.speak !== undefined) return speak(b.dataset.speak);
   if (b.dataset.ch) { const i = $('#inp'); if (i) { const p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.ch + i.value.slice(i.selectionEnd ?? p); i.focus(); i.setSelectionRange(p + 1, p + 1); } return; }
   if (b.dataset.art) { const w = BYID[cur.id]; return finish(b.dataset.art === w.art, {given: b.dataset.art}); }
+  if (b.dataset.mc !== undefined) return answerMC(+b.dataset.mc);
   if (b.id === 'dunno') return finish(false, {});
   if (b.id === 'reveal') { const w = BYID[cur.id]; $('#ans').innerHTML = `<div class="fb"><b class="big" lang="${cur.mode === 2 ? 'de' : 'en'}">${esc(cur.mode === 2 ? deFull(w) : w.en)}</b></div><div class="row" style="margin-top:12px"><button id="knew" class="accent">I knew it</button><button class="ghost" id="didnt">I didn’t</button></div>`; $('#knew').focus(); if (cur.mode === 2) speak(deFull(w)); return; }
   if (b.id === 'knew') { $('#ans').innerHTML = ''; return finish(true, {}); }
@@ -315,6 +375,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (view !== 'practice' || !cur) return;
   if (e.key === 'Enter' && answered && document.activeElement?.id !== 'flipres') { e.preventDefault(); cur = null; nextCard(); return; }
+  if (!answered && (cur.mode === 4 || cur.mode === 5) && ['1', '2', '3', '4'].includes(e.key) && cur.opts && cur.opts[+e.key - 1] !== undefined) { answerMC(+e.key - 1); return; }
   if (!answered && cur.mode === 3 && ['1', '2', '3'].includes(e.key)) { const w = BYID[cur.id]; finish(['der', 'die', 'das'][+e.key - 1] === w.art, {given: ['der', 'die', 'das'][+e.key - 1]}); }
 });
 
@@ -376,7 +437,7 @@ function drawProgress() {
   $('#lb').innerHTML = `<table class="stack"><thead><tr><th>Name</th><th class="n">Points</th><th class="n">Mastered</th><th class="n">Streak</th><th>Last active</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i === 0 && rows.length > 1 ? '🏆 ' : ''}${esc(nameOf(r.id))}</td><td class="n">${r.points || 0}</td><td class="n">${r.mastered || 0}</td><td class="n">${r.lastActive >= t - 1 ? r.streak || 0 : 0}</td><td>${r.lastActive ? (r.lastActive === t ? 'today' : fmtDay(r.lastActive)) : '–'}</td></tr>`).join('')}</tbody></table>`;
   // categories + hardest
   const st = progState; const byCat = {};
-  WORDS.forEach(w => { if (w.d !== ps.focus && !st[w.id]) return; const c = byCat[w.cat] ||= {n: 0, m: 0, seen: 0}; c.n++; if (st[w.id]) c.seen++; if (isMasteredFor(st[w.id], ps)) c.m++; });
+  const pAreas = (normSettings(ps).areas); WORDS.forEach(w => { if (!pAreas.includes(w.d) && !st[w.id]) return; const c = byCat[w.cat] ||= {n: 0, m: 0, seen: 0}; c.n++; if (st[w.id]) c.seen++; if (isMasteredFor(st[w.id], ps)) c.m++; });
   $('#cats').innerHTML = Object.entries(byCat).sort((a, b) => b[1].seen - a[1].seen).slice(0, 14).map(([c, v]) => `<div class="b"><span>${esc(c)}</span><div class="meter ok"><i style="width:${pct(v.m, v.n)}%"></i></div><span>${v.m} / ${v.n}</span></div>`).join('') || '<p class="muted">No answers yet.</p>';
   const hard = Object.entries(st).filter(([id, s]) => BYID[id] && s[2] > 0).sort((a, b) => (b[1][2] - b[1][1] * 0.5) - (a[1][2] - a[1][1] * 0.5)).slice(0, 10);
   $('#hard').innerHTML = hard.length ? `<table class="stack"><thead><tr><th>Word</th><th>Meaning</th><th class="n">Wrong</th><th class="n">Right</th></tr></thead><tbody>${hard.map(([id, s]) => `<tr><td lang="de">${esc(deFull(BYID[id]))}</td><td>${esc(BYID[id].en)}</td><td class="n">${s[2]}</td><td class="n">${s[1]}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No mistakes recorded yet.</p>';
@@ -429,7 +490,7 @@ function renderWords() {
     <div id="wform"></div>
     <div class="panel" style="margin-bottom:14px"><div class="form">
       <div><label for="wq">Search</label><input id="wq" value="${esc(wq.q)}" placeholder="German or English"></div>
-      <div><label for="wd">Domain</label><select id="wd"><option value="">All</option><option value="alltag" ${wq.d === 'alltag' ? 'selected' : ''}>Everyday</option><option value="elektro" ${wq.d === 'elektro' ? 'selected' : ''}>Fach Elektrotechnik</option></select></div>
+      <div><label for="wd">Area</label><select id="wd"><option value="">All</option>${AREAS.map(([c, l]) => `<option value="${esc(c)}" ${wq.d === c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
       <div><label for="wc">Category</label><select id="wc"><option value="">All</option>${cats.map(c => `<option ${c === wq.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       <div><label for="ws">My status</label><select id="ws">${[['', 'All'], ['new', 'Not seen yet'], ['learning', 'Learning'], ['mastered', 'Mastered'], ['hard', 'Got wrong at least once']].map(([v, l]) => `<option value="${v}" ${v === wq.st ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     </div></div>
@@ -465,7 +526,7 @@ function drawForm(w) {
     <div><label for="f_pl">Plural (nouns)</label><input id="f_pl" value="${esc(w.pl || '')}" lang="de"></div>
     <div><label for="f_en">English</label><input id="f_en" required value="${esc(w.en || '')}"></div>
     <div><label for="f_cat">Category</label><input id="f_cat" list="catlist" value="${esc(w.cat || '')}"><datalist id="catlist">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
-    <div><label for="f_d">Domain</label><select id="f_d"><option value="alltag">Everyday</option><option value="elektro" ${w.d === 'elektro' ? 'selected' : ''}>Fach Elektrotechnik</option></select></div>
+    <div><label for="f_d">Area</label><select id="f_d" ${editing ? 'disabled' : ''}>${AREAS.map(([c, l]) => `<option value="${esc(c)}" ${(w.d || wq.d) === c ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>${editing ? '<span class="small muted">To move a word to another area, cut and paste its row between tabs in the Sheet.</span>' : ''}</div>
   </div><div class="row" style="margin-top:14px"><button type="submit">Save</button><button type="button" class="ghost" id="fcancel">Cancel</button>${editing ? '<button type="button" class="ghost" id="fhide">Remove from list</button>' : ''}</div>
   <p class="small muted" style="margin:10px 0 0">Changes go straight into the Words tab of the Google Sheet, for both players.</p></form>`;
   $('#fcancel').onclick = () => { $('#wform').innerHTML = ''; };
@@ -483,7 +544,7 @@ function drawForm(w) {
   };
 }
 async function reloadWords() {
-  const r = await api('words'); setWords(r.words); sheetUrl = r.sheetUrl || sheetUrl; ls.setJ('wst-words', r.words);
+  const r = await api('words'); setWords(r.words, r.areas); sheetUrl = r.sheetUrl || sheetUrl; ls.setJ('wst-words2', {words: r.words, areas: r.areas});
   if (view === 'words') drawWordList();
 }
 async function loadXLSX() {
@@ -508,7 +569,8 @@ async function importFile(f) {
       const m = de.match(/^(der|die|das)\s+(.+)$/i); if (m) { art = m[1].toLowerCase(); de = m[2]; }
       if (!de || !en) { skipped++; return; }
       const rawPos = key(r, 'pos', 'type', 'wortart').toLowerCase(); const pos = POSMAP[rawPos] || rawPos || (art ? 'n' : 'phr');
-      const d = /elek|fach/i.test(key(r, 'domain', 'bereich')) ? 'elektro' : 'alltag';
+      const dRaw = key(r, 'area', 'domain', 'bereich').toLowerCase(); const hit = AREAS.find(([c, l]) => c === dRaw || l.toLowerCase() === dRaw || l.toLowerCase().replace(/^\d+\s*/, '') === dRaw) || (/elek/.test(dRaw) && AREAS.find(a => a[0] === 'elektro'));
+      const d = hit ? hit[0] : (wq.d || 'everyday');
       items.push({de, en, pos, art: ['der', 'die', 'das'].includes(art) ? art : '', pl: key(r, 'plural'), cat: key(r, 'category', 'kategorie') || 'Imported', d});
     });
     const res = await api('addWords', {words: items});
@@ -527,7 +589,7 @@ function renderSettings() {
   <form id="sf" class="stack-gap">
     <div class="panel"><h3>You</h3><div class="form">
       <div><label for="s_nick">Display name (sign-in name: ${esc(names[uid] || '')})</label><input id="s_nick" value="${esc(S.nick)}" placeholder="${esc(names[uid] || '')}"></div>
-      <div><label for="s_focus">Focus</label><select id="s_focus"><option value="elektro" ${S.focus === 'elektro' ? 'selected' : ''}>Fach Elektrotechnik</option><option value="alltag" ${S.focus === 'alltag' ? 'selected' : ''}>Everyday German (most frequent first)</option></select></div>
+      <div style="grid-column:1/-1"><label>Focus areas (pick one or more)</label><div class="areas">${AREAS.map(([c, l]) => `<label class="check" style="margin:0"><input type="checkbox" name="area" value="${esc(c)}" ${S.areas.includes(c) ? 'checked' : ''}> ${esc(l)} <span class="small muted">(${WORDS.filter(w => w.d === c).length})</span></label>`).join('')}</div></div>
       <div><label for="s_mix">Words from the other area: <b id="mixv">${otherPct()}%</b></label><input type="range" id="s_mix" min="0" max="50" step="5" value="${otherPct()}" style="padding:0"><span class="small muted">0% = only your focus, also in reviews</span></div>
     </div></div>
     <div class="panel"><h3>Mastery</h3><div class="form">
@@ -539,7 +601,10 @@ function renderSettings() {
       <div><label for="s_ss">Cards per session</label><input type="number" id="s_ss" min="5" max="100" value="${S.session}"></div>
       <div><label for="s_np">New words per day</label><input type="number" id="s_np" min="0" max="100" value="${S.newPerDay}"></div>
       <div><label for="s_ans">Answer style</label><select id="s_ans"><option value="typed" ${S.answer === 'typed' ? 'selected' : ''}>Type the answer</option><option value="self" ${S.answer === 'self' ? 'selected' : ''}>Show answer, then mark yourself</option></select></div>
-      ${ck('s_m1', S.modes.de2en, 'German → English')}${ck('s_m2', S.modes.en2de, 'English → German (with article)')}${ck('s_m3', S.modes.art, 'der / die / das drill')}${ck('s_ty', S.typos, 'Accept one-letter typos')}
+      <div><label for="s_no">New words come</label><select id="s_no">${[['mixed', 'Mixed: random among the next most common'], ['order', 'Strictly in frequency order'], ['random', 'Completely random']].map(([v, l]) => `<option value="${v}" ${S.newOrder === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${ck('s_sh', S.shuffle, 'Shuffle the cards in each session')}
+      <div style="grid-column:1/-1"><label>Question types</label></div>
+      ${ck('s_m1', S.modes.de2en, 'Type: German → English')}${ck('s_m2', S.modes.en2de, 'Type: English → German (with article)')}${ck('s_m4', S.modes.mc1, 'Multiple choice: German → English')}${ck('s_m5', S.modes.mc2, 'Multiple choice: English → German')}${ck('s_m3', S.modes.art, 'der / die / das drill')}${ck('s_ty', S.typos, 'Accept one-letter typos')}
     </div></div>
     <div class="panel"><h3>Pronunciation</h3><div class="form">
       <div><label for="s_v">Voice</label><select id="s_v">${vopts.map(([v, l]) => `<option value="${esc(v)}" ${v === S.voice ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
@@ -554,21 +619,23 @@ function renderSettings() {
     <div class="row"><button type="submit" class="accent">Save settings</button><button type="button" class="ghost" id="sreset">Reset to defaults</button><button type="button" class="ghost" id="sout">Sign out</button><button type="button" class="ghost" id="soutAll">Sign out on all devices</button></div>
   </form>`;
   $('#s_mix').oninput = e => $('#mixv').textContent = e.target.value + '%';
-  $('#s_focus').onchange = e => { if (typeof S.otherPct !== 'number') { const v = e.target.value === 'alltag' ? 0 : 20; $('#s_mix').value = v; $('#mixv').textContent = v + '%'; } };
+
   $('#s_r').oninput = e => $('#rv').textContent = e.target.value;
   $('#vtest').onclick = () => { const old = S.voice, oldR = S.rate; S.voice = $('#s_v').value; S.rate = +$('#s_r').value; speak('der Wirkungsgrad'); S.voice = old; S.rate = oldR; };
   $('#sout').onclick = async () => { await flush(); signOut(pending.length ? `Signed out. ${pending.length} answers could not be synced and were kept on this device.` : 'Signed out.'); };
   $('#soutAll').onclick = async () => { await flush(); try { await api('logoutAll'); signOut('Signed out on all devices. Sign in again here.'); } catch (e) { toast('Could not reach the Sheet: ' + e.message); } };
-  $('#sreset').onclick = () => { S = {...DEF, nick: S.nick, focus: S.focus}; delete S.otherPct; renderSettings(); toast('Defaults restored. Press Save to keep them.'); };
+  $('#sreset').onclick = () => { S = normSettings({nick: S.nick, areas: S.areas}); delete S.otherPct; renderSettings(); toast('Defaults restored. Press Save to keep them.'); };
   $('#sf').onsubmit = e => {
     e.preventDefault();
     const num = (id, lo, hi, d) => { const v = Math.round(+$('#' + id).value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
-    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), focus: $('#s_focus').value, otherPct: +$('#s_mix').value,
+    const areas = [...document.querySelectorAll('input[name=area]:checked')].map(x => x.value);
+    if (!areas.length) { toast('Pick at least one focus area.'); return; }
+    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), areas, otherPct: +$('#s_mix').value, newOrder: $('#s_no').value, shuffle: $('#s_sh').checked,
       masteryCount: num('s_mc', 1, 20, 5), minDays: num('s_md', 1, 10, 2), inARow: $('#s_row').checked,
       session: num('s_ss', 5, 100, 20), newPerDay: num('s_np', 0, 100, 15), answer: $('#s_ans').value,
-      modes: {de2en: $('#s_m1').checked, en2de: $('#s_m2').checked, art: $('#s_m3').checked}, typos: $('#s_ty').checked,
+      modes: {de2en: $('#s_m1').checked, en2de: $('#s_m2').checked, art: $('#s_m3').checked, mc1: $('#s_m4').checked, mc2: $('#s_m5').checked}, typos: $('#s_ty').checked,
       voice: $('#s_v').value, rate: +$('#s_r').value, autoSpeak: $('#s_as').checked, goal: num('s_g', 10, 5000, 300), goalDate: $('#s_gd').value || DEF.goalDate};
-    if (!S.modes.de2en && !S.modes.en2de && !S.modes.art) S.modes.de2en = true;
+    if (!Object.values(S.modes).some(Boolean)) S.modes.mc1 = true;
     queue = []; cur = null;
     markDirty(); flush(); updateWho(); toast('Settings saved.');
   };
@@ -627,18 +694,18 @@ async function start(tk, pid, name, isNew, adm) {
   // instant start from this device's copy, then refresh from the Sheet
   const local = ls.getJ('wst-s-' + uid, null);
   pending = ls.getJ('wst-q-' + uid, []);
-  if (local) { state = local.state || {}; S = {...DEF, ...(local.settings || {}), modes: {...DEF.modes, ...((local.settings || {}).modes || {})}}; summary = local.summary || {}; if (local.dayLogKey === dayKey(dayNum())) { dayLog = local.dayLog || []; dayLogKey = local.dayLogKey; } }
+  if (local) { state = local.state || {}; S = normSettings(local.settings); summary = local.summary || {}; if (local.dayLogKey === dayKey(dayNum())) { dayLog = local.dayLog || []; dayLogKey = local.dayLogKey; } }
   if (!dayLogKey) dayLogKey = dayKey(dayNum());
-  const cached = ls.getJ('wst-words', null);
-  if (cached) setWords(cached);
+  const cached = ls.getJ('wst-words2', null);
+  if (cached) setWords(cached.words, cached.areas);
   $('#tabs').classList.remove('hidden'); updateWho();
   try {
     const [w, me] = await Promise.all([api('words'), api('load')]);
-    setWords(w.words); ls.setJ('wst-words', w.words); sheetUrl = w.sheetUrl || '';
+    setWords(w.words, w.areas); ls.setJ('wst-words2', {words: w.words, areas: w.areas}); sheetUrl = w.sheetUrl || '';
     const fresh = !local || (me.summary && me.summary.updated > (local.summary || {}).updated) || !pending.length;
     if (fresh && !pending.length) {
       state = me.state || {}; for (const k in state) state[k] = [...state[k]];
-      S = {...DEF, ...(me.settings || {}), modes: {...DEF.modes, ...((me.settings || {}).modes || {})}}; summary = {...(me.summary || {})};
+      S = normSettings(me.settings); summary = {...(me.summary || {})};
     }
     names[uid] = me.name; isAdmin = !!me.isAdmin; ls.setJ('wst-session', {token, uid, name: me.name, isAdmin}); setPlayers(me.players); online = true;
     saveLocal();
@@ -650,7 +717,7 @@ async function start(tk, pid, name, isNew, adm) {
     toast('Offline: answers are kept on this device and synced later.');
     if (!players.length) setPlayers([]);
   }
-  if (isNew) { location.hash = '#settings'; toast('Welcome! Choose your focus first.'); }
+  if (isNew) { location.hash = '#settings'; toast('Welcome! Choose your focus areas first.'); }
   updateWho(); route();
 }
 async function boot() {
