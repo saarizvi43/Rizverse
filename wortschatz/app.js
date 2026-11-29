@@ -91,7 +91,7 @@ function setPlayers(list) {
 }
 
 /* ---------- recording an answer ---------- */
-function record(id, ok, mode, ms) {
+function record(id, ok, mode, ms, given) {
   const t = dayNum();
   if (dayKey(t) !== dayLogKey) { dayLogKey = dayKey(t); dayLog = []; }
   let s = state[id];
@@ -108,7 +108,7 @@ function record(id, ok, mode, ms) {
     s[4] = Math.min(s[4] + 1, INTERVALS.length - 1); s[5] = t + INTERVALS[s[4]];
   } else { s[2]++; s[3] = 0; s[7] = 0; s[8] = 0; s[4] = 1; s[5] = t; }
   if (summary.lastActive !== t) { summary.streak = summary.lastActive === t - 1 ? (summary.streak || 0) + 1 : 1; summary.lastActive = t; }
-  const a = [Date.now(), id, mode, ok ? 1 : 0, Math.round(ms)];
+  const a = [Date.now(), id, mode, ok ? 1 : 0, Math.round(ms), String(given ?? '').slice(0, 120), sessionId];
   dayLog.push(a); pending.push(a);
   markDirty();
 }
@@ -124,7 +124,7 @@ function normSettings(o) {
 const shuffleArr = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 
 /* ---------- session building (spaced repetition + focus mix) ---------- */
-let queue = [], cur = null, sessionDone = 0, sessionRight = 0, shownAt = 0, answered = false, extra = false;
+let sessionId = Date.now(), queue = [], cur = null, sessionDone = 0, sessionRight = 0, shownAt = 0, answered = false, extra = false;
 const otherPct = () => typeof S.otherPct === 'number' ? S.otherPct : (S.areas.length === 1 && S.areas[0] === 'everyday' ? 0 : 20);
 const inFocus = w => S.areas.includes(w.d);
 const inScope = w => otherPct() > 0 || inFocus(w);
@@ -190,7 +190,7 @@ function buildSession(more) {
   }
   if (S.shuffle) shuffleArr(list);
   queue = list.map(w => ({id: w.id, mode: chooseMode(w), retry: 0}));
-  sessionDone = 0; sessionRight = 0; extra = !!more;
+  sessionDone = 0; sessionRight = 0; extra = !!more; sessionId = Date.now();
 }
 
 /* ---------- answer checking ---------- */
@@ -323,7 +323,7 @@ function answerMC(i) {
 function finish(ok, info) {
   if (answered) return; answered = true;
   const w = BYID[cur.id], ms = performance.now() - shownAt;
-  record(w.id, ok, cur.mode, ms);
+  record(w.id, ok, cur.mode, ms, info && info.given !== undefined ? info.given : '');
   sessionDone++; if (ok) sessionRight++;
   if (!ok && cur.retry < 1) { queue.splice(Math.min(3, queue.length), 0, {id: cur.id, mode: retryMode(w, cur.mode), retry: cur.retry + 1}); }
   showFeedback(ok, info || {}, w);
@@ -351,7 +351,7 @@ function fixLast(ok) {
   else if (!ok && last[3]) { s[1]--; s[2]++; s[3] = 0; s[7] = 0; s[8] = 0; s[4] = 1; s[5] = t; sessionRight--; }
   last[3] = ok ? 1 : 0;
   const q = pending.find(a => a[0] === last[0] && a[1] === last[1]);
-  if (q) q[3] = last[3]; else pending.push([last[0] + 1, last[1], last[2], last[3], last[4]]);
+  if (q) q[3] = last[3]; else pending.push([last[0] + 1, last[1], last[2], last[3], last[4], '(override)', last[6] || sessionId]);
   markDirty();
 }
 document.addEventListener('submit', e => {
@@ -366,10 +366,10 @@ document.addEventListener('click', e => {
   if (b.dataset.ch) { const i = $('#inp'); if (i) { const p = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, p) + b.dataset.ch + i.value.slice(i.selectionEnd ?? p); i.focus(); i.setSelectionRange(p + 1, p + 1); } return; }
   if (b.dataset.art) { const w = BYID[cur.id]; return finish(b.dataset.art === w.art, {given: b.dataset.art}); }
   if (b.dataset.mc !== undefined) return answerMC(+b.dataset.mc);
-  if (b.id === 'dunno') return finish(false, {});
+  if (b.id === 'dunno') return finish(false, {given: '(no answer)'});
   if (b.id === 'reveal') { const w = BYID[cur.id]; $('#ans').innerHTML = `<div class="fb"><b class="big" lang="${cur.mode === 2 ? 'de' : 'en'}">${esc(cur.mode === 2 ? deFull(w) : w.en)}</b></div><div class="row" style="margin-top:12px"><button id="knew" class="accent">I knew it</button><button class="ghost" id="didnt">I didn’t</button></div>`; $('#knew').focus(); if (cur.mode === 2) speak(deFull(w)); return; }
-  if (b.id === 'knew') { $('#ans').innerHTML = ''; return finish(true, {}); }
-  if (b.id === 'didnt') { $('#ans').innerHTML = ''; return finish(false, {}); }
+  if (b.id === 'knew') { $('#ans').innerHTML = ''; return finish(true, {given: '(self: knew)'}); }
+  if (b.id === 'didnt') { $('#ans').innerHTML = ''; return finish(false, {given: '(self: did not know)'}); }
   if (b.id === 'next') { cur = null; return nextCard(); }
 });
 document.addEventListener('keydown', e => {
@@ -384,7 +384,7 @@ let progUnsub = null, progPid = null, progDays = [], progState = {}, progToday =
 async function renderProgress() {
   progPid = progPid || uid;
   const opts = players.map(p => `<option value="${esc(p.id)}" ${p.id === progPid ? 'selected' : ''}>${esc(nameOf(p.id))}${p.id === uid ? ' (you)' : ''}</option>`).join('');
-  $('#view').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Progress</h2>
+  $('#view').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="margin:0">Progress</h2><a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" href="dashboard/">Open analysis dashboard</a>
     <div style="min-width:220px"><label for="pp">Show</label><select id="pp">${opts}</select></div></div>
     <div id="kp"></div>
     <div class="grid2" style="margin-top:18px">

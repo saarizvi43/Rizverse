@@ -26,6 +26,7 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 | `config.js` | Apps Script web app URL (`apiUrl`) |
 | `Code.gs` | Reference copy of the Apps Script. The live copy lives in the Sheet (Extensions → Apps Script) |
 | `sw.js`, `manifest.webmanifest`, `icon-*.png` | Installable app (PWA) and offline cache |
+| `dashboard/` | Separate analysis dashboard (same sign-in): KPIs, generated feedback, daily trend, worst words with wrong answers, confused pairs, der/die/das matrix and noun endings, error types, slow-but-right words, question types, areas, word types, learning curve, fatigue, time of day |
 
 ## Back end
 - Konten & Einstellungen (script lives here): https://docs.google.com/spreadsheets/d/1xIbr5cqC8iCGDaKc6--A5UlQVhCLs3dIMavut3JtLh4/edit
@@ -38,13 +39,13 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 | File | Tab | Contents |
 |---|---|---|
 | Wortliste | `1 Alltag` … `9 Hochschule & Sonstiges` | One tab per area: id, category, type, article, german, plural, english, order, active. The leading number is the area's fixed code (1 everyday, 2 elektro, 3 mechanik, 4 embedded, 5 energie, 6 informatik, 7 statistik, 8 mlds, 9 sonstiges); a new tab with a new number becomes a new area. |
-| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds |
+| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds, answer (typed text, chosen option, article, or (no answer) / (self: …) / (override)), session (start time of the session). Rows before 29 Nov 2026 23:30 have no answer/session. |
 | Logs | Daily | One row per player per day: answers, correct, accuracy, mastered |
 | Konten | Players | name, salted PIN hash, settings (JSON), summary (JSON) |
 | Konten | State | Per-player word progress as JSON over part1–part5. Don't edit by hand. |
 
 ### API actions (`Code.gs`)
-`ping`, `words` (areas + words), `login` (name + PIN, `create` for new player), `load`, `sync` (attempts + state + settings + summary), `players`, `history` (daily rows + recent answers), `addWords`, `editWord` (edit or hide).
+`ping`, `words` (areas + words), `login` (name + PIN, `create` for new player), `load`, `sync` (attempts + state + settings + summary), `players`, `history` (daily rows + recent answers), `addWords`, `editWord` (edit or hide), `analytics` (all logged answers of a player for the dashboard).
 Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret is in Script Properties (`WST_SECRET`).
 
 ## Security

@@ -173,6 +173,7 @@ var API = {
       var atts = Array.isArray(b.attempts) ? b.attempts.slice(0, 2000) : [], added = 0;
       if (atts.length) {
         var A = sheet_('attempts'), last = A.getLastRow(), seen = {};
+        ensureAttemptCols_(A);
         if (last > 1) {
           var n = Math.min(3000, last - 1), recent = A.getRange(last - n + 1, 1, n, 5).getValues();
           recent.forEach(function (r) { if (String(r[2]) === pid) seen[new Date(r[0]).getTime() + ':' + r[4]] = 1; });
@@ -182,7 +183,7 @@ var API = {
           var ts = Number(a[0]), id = String(a[1]); if (!ts || !id || seen[ts + ':' + id] || !W[id] || ts > Date.now() + 864e5) return;
           seen[ts + ':' + id] = 1;
           var dt = new Date(ts), day = Utilities.formatDate(dt, tz, 'yyyy-MM-dd'), w = W[id];
-          rows.push([dt, day, pid, safe_(pname), id, safe_(String(w.de)), safe_(String(w.en)), MODE_NAMES[a[2]] || '', a[3] ? true : false, Math.max(0, Math.min(3600, Math.round(Number(a[4]) / 100) / 10)) || 0]);
+          rows.push([dt, day, pid, safe_(pname), id, safe_(String(w.de)), safe_(String(w.en)), MODE_NAMES[a[2]] || '', a[3] ? true : false, Math.max(0, Math.min(3600, Math.round(Number(a[4]) / 100) / 10)) || 0, safe_(String(a[5] == null ? '' : a[5]).slice(0, 120)), Number(a[6]) || '']);
           var pd = perDay[day] = perDay[day] || {n: 0, c: 0}; pd.n++; if (a[3]) pd.c++;
         });
         if (rows.length) {
@@ -217,6 +218,21 @@ var API = {
   },
 
   players: function (b) { auth_(b); return {players: playerList_()}; },
+
+  /** Every logged answer of one player (for the analysis dashboard). */
+  analytics: function (b) {
+    auth_(b);
+    var pid = String(b.player_id || ''), since = Date.now() - Math.min(Number(b.days) || 3650, 3650) * 864e5;
+    var A = sheet_('attempts'), v = A.getDataRange().getValues(), h = v.shift(), modes = {};
+    Object.keys(MODE_NAMES).forEach(function (m) { modes[MODE_NAMES[m]] = Number(m); });
+    var ia = h.indexOf('answer'), is = h.indexOf('session'), rows = [];
+    v.forEach(function (r) {
+      if (String(r[2]) !== pid) return;
+      var ts = new Date(r[0]).getTime(); if (!(ts >= since)) return;
+      rows.push([ts, String(r[4]), modes[r[7]] || 0, r[8] === true || String(r[8]).toUpperCase() === 'TRUE' ? 1 : 0, Math.round(Number(r[9]) * 1000) || 0, ia >= 0 ? String(r[ia]) : null, is >= 0 ? (Number(r[is]) || 0) : 0]);
+    });
+    return {rows: rows, players: playerList_()};
+  },
 
   history: function (b) {
     auth_(b);
@@ -284,6 +300,10 @@ var API = {
 };
 
 /* ---------- storage details ---------- */
+function ensureAttemptCols_(A) {
+  var h = A.getRange(1, 1, 1, A.getLastColumn()).getValues()[0];
+  if (h.indexOf('answer') < 0) A.getRange(1, h.length + 1, 1, 2).setValues([['answer', 'session']]);
+}
 function wordMap_() {
   var m = {};
   wordRows_().forEach(function (x) {
