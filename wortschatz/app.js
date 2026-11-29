@@ -16,7 +16,7 @@ const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
 // word state: [shown, correct, wrong, streak, box, due, lastSeen, streakDays, lastStreakDay, correctDays, lastCorrectDay]
 const MODES = {1: 'German → English', 2: 'English → German', 3: 'der / die / das'};
 
-let uid = null, tts = null, XLSXlib = null, token = null, sheetUrl = '';
+let uid = null, tts = null, XLSXlib = null, token = null, sheetUrl = '', isAdmin = false;
 let WORDS = [], BYID = {};
 const API_URL = () => (window.WST_CONFIG && window.WST_CONFIG.apiUrl) || ls.get('wst-api') || '';
 const ls = {get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} },
@@ -423,7 +423,7 @@ let wq = {q: '', d: '', cat: '', st: '', n: 100}, editing = null;
 function renderWords() {
   const cats = [...new Set(WORDS.filter(w => !wq.d || w.d === wq.d).map(w => w.cat))].sort();
   $('#view').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Words <span class="muted" style="font-size:18px;font-weight:400">${WORDS.length.toLocaleString('en-GB')} in the list</span></h2>
-    <div class="row"><button class="ghost" id="addW">Add a word</button><button class="ghost" id="imp">Import Excel/CSV</button>${sheetUrl ? `<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(sheetUrl)}" target="_blank" rel="noopener">Open Google Sheet</a>` : ''}<input type="file" id="impf" accept=".csv,.xlsx,.xls" class="hidden"></div></div>
+    <div class="row">${isAdmin ? '<button class="ghost" id="addW">Add a word</button><button class="ghost" id="imp">Import Excel/CSV</button>' : ''}${isAdmin && sheetUrl ? `<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" href="${esc(sheetUrl)}" target="_blank" rel="noopener">Open Google Sheet</a>` : ''}<input type="file" id="impf" accept=".csv,.xlsx,.xls" class="hidden"></div></div>
     <div id="wform"></div>
     <div class="panel" style="margin-bottom:14px"><div class="form">
       <div><label for="wq">Search</label><input id="wq" value="${esc(wq.q)}" placeholder="German or English"></div>
@@ -436,8 +436,7 @@ function renderWords() {
   $('#wd').onchange = e => { wq.d = e.target.value; wq.cat = ''; wq.n = 100; renderWords(); };
   $('#wc').onchange = e => { wq.cat = e.target.value; wq.n = 100; drawWordList(); };
   $('#ws').onchange = e => { wq.st = e.target.value; wq.n = 100; drawWordList(); };
-  $('#addW').onclick = () => { editing = null; drawForm({}); };
-  $('#imp').onclick = () => $('#impf').click();
+  if (isAdmin) { $('#addW').onclick = () => { editing = null; drawForm({}); }; $('#imp').onclick = () => $('#impf').click(); }
   $('#impf').onchange = e => importFile(e.target.files[0]);
   drawWordList();
 }
@@ -450,7 +449,7 @@ function drawWordList() {
   const shown = list.slice(0, wq.n);
   $('#wlist').innerHTML = `<p class="small muted">${list.length.toLocaleString('en-GB')} words match.</p><div class="scroll"><table class="stack"><thead><tr><th>German</th><th>Plural</th><th>English</th><th>Category</th><th class="n">Seen</th><th class="n">Correct</th><th>Status</th><th></th></tr></thead><tbody>${shown.map(w => {
     const s = state[w.id];
-    return `<tr><td lang="de"><b>${esc(deFull(w))}</b></td><td lang="de">${w.pl ? 'die ' + esc(w.pl) : ''}</td><td>${esc(w.en)}</td><td>${esc(w.cat)}</td><td class="n">${s ? s[0] : 0}</td><td class="n">${s ? s[1] : 0}</td><td>${!s ? '<span class="chip">new</span>' : isMastered(s) ? '<span class="chip ok">mastered</span>' : `<span class="chip">streak ${s[3]}</span>`}</td><td class="row" style="gap:4px;flex-wrap:nowrap">${speakBtn(deFull(w), '')}<button class="ghost" data-edit="${esc(w.id)}" aria-label="Edit ${esc(w.de)}">Edit</button></td></tr>`;
+    return `<tr><td lang="de"><b>${esc(deFull(w))}</b></td><td lang="de">${w.pl ? 'die ' + esc(w.pl) : ''}</td><td>${esc(w.en)}</td><td>${esc(w.cat)}</td><td class="n">${s ? s[0] : 0}</td><td class="n">${s ? s[1] : 0}</td><td>${!s ? '<span class="chip">new</span>' : isMastered(s) ? '<span class="chip ok">mastered</span>' : `<span class="chip">streak ${s[3]}</span>`}</td><td class="row" style="gap:4px;flex-wrap:nowrap">${speakBtn(deFull(w), '')}${isAdmin ? `<button class="ghost" data-edit="${esc(w.id)}" aria-label="Edit ${esc(w.de)}">Edit</button>` : ''}</td></tr>`;
   }).join('')}</tbody></table></div>${list.length > wq.n ? `<div class="row" style="margin-top:12px"><button class="ghost" id="moreW">Show 100 more</button></div>` : ''}`;
   $('#wlist').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { editing = b.dataset.edit; drawForm(BYID[editing]); window.scrollTo({top: 0, behavior: 'smooth'}); });
   if ($('#moreW')) $('#moreW').onclick = () => { wq.n += 100; drawWordList(); };
@@ -466,7 +465,7 @@ function drawForm(w) {
     <div><label for="f_cat">Category</label><input id="f_cat" list="catlist" value="${esc(w.cat || '')}"><datalist id="catlist">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
     <div><label for="f_d">Domain</label><select id="f_d"><option value="alltag">Everyday</option><option value="elektro" ${w.d === 'elektro' ? 'selected' : ''}>Fach Elektrotechnik</option></select></div>
   </div><div class="row" style="margin-top:14px"><button type="submit">Save</button><button type="button" class="ghost" id="fcancel">Cancel</button>${editing ? '<button type="button" class="ghost" id="fhide">Remove from list</button>' : ''}</div>
-  <p class="small muted" style="margin:10px 0 0">Changes apply to the shared master list for both of you.</p></form>`;
+  <p class="small muted" style="margin:10px 0 0">Changes go straight into the Words tab of the Google Sheet, for both players.</p></form>`;
   $('#fcancel').onclick = () => { $('#wform').innerHTML = ''; };
   if ($('#fhide')) $('#fhide').onclick = async () => { try { await api('editWord', {id: editing, hide: true}); await reloadWords(); $('#wform').innerHTML = ''; toast('Removed from the list.'); } catch (e) { toast('Could not save: ' + e.message); } };
   $('#wf').onsubmit = async e => {
@@ -550,12 +549,13 @@ function renderSettings() {
       <div><label for="s_g">Words to master</label><input type="number" id="s_g" min="10" max="5000" value="${S.goal}"></div>
       <div><label for="s_gd">By</label><input type="date" id="s_gd" value="${esc(S.goalDate)}"></div>
     </div></div>
-    <div class="row"><button type="submit" class="accent">Save settings</button><button type="button" class="ghost" id="sreset">Reset to defaults</button><button type="button" class="ghost" id="sout">Sign out</button></div>
+    <div class="row"><button type="submit" class="accent">Save settings</button><button type="button" class="ghost" id="sreset">Reset to defaults</button><button type="button" class="ghost" id="sout">Sign out</button><button type="button" class="ghost" id="soutAll">Sign out on all devices</button></div>
   </form>`;
   $('#s_mix').oninput = e => $('#mixv').textContent = e.target.value + '%';
   $('#s_r').oninput = e => $('#rv').textContent = e.target.value;
   $('#vtest').onclick = () => { const old = S.voice, oldR = S.rate; S.voice = $('#s_v').value; S.rate = +$('#s_r').value; speak('der Wirkungsgrad'); S.voice = old; S.rate = oldR; };
   $('#sout').onclick = async () => { await flush(); signOut(pending.length ? `Signed out. ${pending.length} answers could not be synced and were kept on this device.` : 'Signed out.'); };
+  $('#soutAll').onclick = async () => { await flush(); try { await api('logoutAll'); signOut('Signed out on all devices. Sign in again here.'); } catch (e) { toast('Could not reach the Sheet: ' + e.message); } };
   $('#sreset').onclick = () => { S = {...DEF, nick: S.nick, focus: S.focus}; renderSettings(); toast('Defaults restored. Press Save to keep them.'); };
   $('#sf').onsubmit = e => {
     e.preventDefault();
@@ -585,7 +585,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 function signOut(msg) {
-  ls.del('wst-session'); token = null; uid = null; state = {}; dayLog = []; pending = []; players = [];
+  ls.del('wst-session'); token = null; uid = null; isAdmin = false; state = {}; dayLog = []; pending = []; players = [];
   S = {...DEF}; summary = {}; queue = []; cur = null;
   $('#tabs').classList.add('hidden'); updateWho(); showLogin(msg);
 }
@@ -598,27 +598,29 @@ function showLogin(msg) {
       ${needUrl ? `<div><label for="l_url">Back-end address (Apps Script web app URL)</label><input id="l_url" value="${esc(ls.get('wst-api') || '')}" placeholder="https://script.google.com/macros/s/…/exec" required></div>` : ''}
       <div class="row" role="radiogroup" aria-label="Account"><label class="check" style="margin:0"><input type="radio" name="mode" value="old" checked> I already have a player</label><label class="check" style="margin:0"><input type="radio" name="mode" value="new"> New player</label></div>
       <div><label for="l_name">Name</label><input id="l_name" autocomplete="username" required maxlength="40"></div>
+      <div id="invWrap" class="hidden"><label for="l_inv">Invite code (from the admin)</label><input id="l_inv" autocomplete="off" autocapitalize="characters" maxlength="12"></div>
       <div><label for="l_pin">PIN (4–8 digits)</label><input id="l_pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="current-password" required></div>
       <button type="submit" class="accent" id="lgo">Continue</button>
       <p class="small muted" style="margin:0">Your progress is saved to the Google Sheet, so you can sign in on any device. The PIN is stored only as a hash.</p>
     </form></div>`;
+  document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => $('#invWrap').classList.toggle('hidden', document.querySelector('input[name=mode]:checked').value !== 'new'));
   $('#lf').onsubmit = async e => {
     e.preventDefault();
     if (needUrl) ls.set('wst-api', $('#l_url').value.trim());
     const create = document.querySelector('input[name=mode]:checked').value === 'new';
     $('#lgo').disabled = true; $('#lgo').textContent = 'Connecting…';
     try {
-      const r = await api('login', {name: $('#l_name').value.trim(), pin: $('#l_pin').value.trim(), create});
-      ls.setJ('wst-session', {token: r.token, uid: r.player_id, name: r.name});
-      await start(r.token, r.player_id, r.name, r.created);
+      const r = await api('login', {name: $('#l_name').value.trim(), pin: $('#l_pin').value.trim(), create, invite: create ? $('#l_inv').value.trim() : ''});
+      ls.setJ('wst-session', {token: r.token, uid: r.player_id, name: r.name, isAdmin: !!r.isAdmin});
+      await start(r.token, r.player_id, r.name, r.created, r.isAdmin);
     } catch (err) {
       $('#lgo').disabled = false; $('#lgo').textContent = 'Continue';
       toast(err.message === 'Failed to fetch' ? 'Could not reach the back end. Check the address and your connection.' : err.message);
     }
   };
 }
-async function start(tk, pid, name, isNew) {
-  token = tk; uid = pid; names[uid] = name;
+async function start(tk, pid, name, isNew, adm) {
+  token = tk; uid = pid; names[uid] = name; isAdmin = !!adm;
   // instant start from this device's copy, then refresh from the Sheet
   const local = ls.getJ('wst-s-' + uid, null);
   pending = ls.getJ('wst-q-' + uid, []);
@@ -635,7 +637,7 @@ async function start(tk, pid, name, isNew) {
       state = me.state || {}; for (const k in state) state[k] = [...state[k]];
       S = {...DEF, ...(me.settings || {}), modes: {...DEF.modes, ...((me.settings || {}).modes || {})}}; summary = {...(me.summary || {})};
     }
-    names[uid] = me.name; setPlayers(me.players); online = true;
+    names[uid] = me.name; isAdmin = !!me.isAdmin; ls.setJ('wst-session', {token, uid, name: me.name, isAdmin}); setPlayers(me.players); online = true;
     saveLocal();
     if (pending.length) flush();
   } catch (e) {
@@ -651,7 +653,7 @@ async function start(tk, pid, name, isNew) {
 async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   const sess = ls.getJ('wst-session', null);
-  if (sess && sess.token && API_URL()) start(sess.token, sess.uid, sess.name, false);
+  if (sess && sess.token && API_URL()) start(sess.token, sess.uid, sess.name, false, sess.isAdmin);
   else showLogin();
 }
 boot();

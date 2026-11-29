@@ -3,7 +3,7 @@
 German vocabulary flashcards for two players (Saad and Bushra), with a Google Sheet as the back end.
 Live at **https://saarizvi43.github.io/Rizverse/wortschatz/**
 
-## Status (29 Nov 2026)
+## Status (29 Nov 2026, security update)
 Live and connected to the Sheet. Sign-in, practice, progress, words and settings all work.
 Tested end-to-end against a simulated Sheet; live check confirmed the page loads all 2,140 words from the real Sheet.
 
@@ -42,6 +42,16 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (doPost, runs as owner) �
 ### API actions (`Code.gs`)
 `ping`, `words`, `login` (name + PIN, `create` for new player), `load`, `sync` (attempts + state + settings + summary), `players`, `history` (daily rows + recent answers), `addWords`, `editWord` (edit or hide).
 Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret is in Script Properties (`WST_SECRET`).
+
+## Security
+- Registration: only names in `ALLOWED_NAMES` (top of Code.gs, set in the live script only), at most `MAX_PLAYERS` (2), and an invite code from Script Properties (`INVITE_CODE`; `setup()` creates it and prints it to the log, `newInviteCode()` replaces it).
+- Admin: only the player named `ADMIN_NAME` can add, edit, hide or import words (checked on the server; buttons hidden for others).
+- PINs: salted SHA-256 hash; 5 wrong PINs lock a name for 15 minutes.
+- Sign-ins: signed tokens that expire after 180 days; "Sign out on all devices" in Settings revokes all of a player's tokens.
+- All user text is written to the Sheet as plain text (a leading `= + - @` is escaped), so it can never become a formula.
+- Points are calculated on the server from the Daily tab, not taken from the app.
+- The script is limited to this one spreadsheet (`@OnlyCurrentDoc`). Settings and summary payloads are size-capped.
+- Not protected: the owner of the Sheet can read every player's answers.
 
 ## Learning logic (app.js)
 - Word state per player: `[shown, correct, wrong, streak, box, due, lastSeen, streakDays, lastStreakDay, correctDays, lastCorrectDay]`.
