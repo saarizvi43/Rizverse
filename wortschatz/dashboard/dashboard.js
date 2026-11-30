@@ -43,7 +43,7 @@ const deFull = w => (w.pos === 'n' && w.art ? w.art + ' ' : '') + w.de;
 function prepare(rows) {
   const out = [];
   rows.slice().sort((a, b) => a[0] - b[0]).forEach(r => {
-    const o = {ts: r[0], id: r[1], mode: r[2], ok: !!r[3], ms: r[4], ans: r[5], ses: r[6] || 0, wo: r[7] ?? null, ao: r[8] ?? null, w: BYID[r[1]]};
+    const o = {ts: r[0], id: r[1], mode: r[2], ok: !!r[3], ms: r[4], ans: r[5], ses: r[6] || 0, wo: r[7] ?? null, ao: r[8] ?? null, hint: r[9] || '', w: BYID[r[1]]};
     if (o.ans === '(override)') { for (let i = out.length - 1; i >= 0 && o.ts - out[i].ts < 15 * 60e3; i--) if (out[i].id === o.id) { out[i].ok = o.ok; if (o.wo !== null) out[i].wo = o.wo; if (o.ao !== null) out[i].ao = o.ao; out[i].overridden = true; break; } return; }
     if (o.w) out.push(o);
   });
@@ -212,7 +212,9 @@ function analyse() {
 
   // modes
   const mm = group(R, o => o.mode), modeRows = [...mm].sort((a, b) => a[0] - b[0]).map(([m, g]) => ({m, label: MODES[m] || 'Unknown', n: g.n, acc: pct(g.c, g.n), med: median(g.ms) / 1000}));
-  $('#modes').innerHTML = `<table class="stack"><thead><tr><th>Question type</th><th class="n">Asked</th><th class="n">Correct</th><th class="n">Typical time</th></tr></thead><tbody>${modeRows.map(r => `<tr><td>${esc(r.label)}</td><td class="n">${r.n}</td><td class="n">${r.acc}%</td><td class="n">${r.med.toFixed(1)} s</td></tr>`).join('')}</tbody></table>`;
+  const withH = R.filter(o => o.hint), noH = R.filter(o => !o.hint && o.w && o.hint !== undefined);
+  const hintRow = withH.length ? `<p class="note" style="margin-top:12px"><b>With an example sentence before answering:</b> ${withH.length} answers, ${pct(withH.filter(o => o.ok).length, withH.length)}% correct · without: ${noH.length} answers, ${pct(noH.filter(o => o.ok).length, noH.length)}% correct.</p>` : '';
+  $('#modes').innerHTML = `<table class="stack"><thead><tr><th>Question type</th><th class="n">Asked</th><th class="n">Correct</th><th class="n">Typical time</th></tr></thead><tbody>${modeRows.map(r => `<tr><td>${esc(r.label)}</td><td class="n">${r.n}</td><td class="n">${r.acc}%</td><td class="n">${r.med.toFixed(1)} s</td></tr>`).join('')}</tbody></table>` + hintRow;
 
   // areas, pos, categories
   const am = group(R, o => o.w.d);
@@ -254,6 +256,8 @@ function analyse() {
   if (!area && weakArea && weakArea.acc < pct(C, N) - 10) tips.push(['bad', `Weakest area: ${AREA_LABEL[weakArea.d] || weakArea.d}`, `${weakArea.acc}% correct against ${pct(C, N)}% overall. Choose it alone in the Area filter above to see its worst words.`]);
   if (slow.length >= 3) tips.push(['bad', `${slow.length} words are right but slow`, `For example ${slow.slice(0, 3).map(s => s.w.de).join(', ')}. In a lecture you need them instantly. Use multiple choice less and typed recall more for these.`]);
   if (pct(C, N) >= 85 && N >= 50) tips.push(['good', `${pct(C, N)}% correct overall`, 'Strong result for this period. Keep the daily rhythm; if it feels easy, add another focus area in Settings.']);
+  if (withH.length >= 10) { const hs = pct(withH.length, N); const hw = [...new Set(withH.map(o => o.id))].filter(id => withH.filter(o => o.id === id).length >= 2).slice(0, 4).map(id => BYID[id].de);
+    if (hs >= 30) tips.push(['bad', `You looked at an example in ${hs}% of questions`, `Examples help, but try answering first and use them only when stuck: recall without help is what sticks.${hw.length ? ' Words you needed it for repeatedly: ' + hw.join(', ') + '.' : ''}`]); }
   if (N < 40) tips.unshift(['', 'Early days', `Only ${N} answers so far. The patterns below get reliable after about 100–200 answers.`]);
   if (raw.length && !raw.some(r => r[5] !== null && r[5] !== undefined && r[5] !== '')) tips.push(['', 'Answers before this update were not stored', 'Confusion and error-type analysis uses what you answered, which the log records only from now on. Counts, accuracy and timing include everything.']);
   $('#insights').innerHTML = (tips.length ? tips : [['good', 'No clear weak spots', 'Nothing stands out in this period. Keep going.']]).slice(0, 7).map(([k, b, p]) => `<li class="${k}"><b>${esc(b)}</b><p>${esc(p)}</p></li>`).join('');

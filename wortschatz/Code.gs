@@ -12,6 +12,7 @@ var ADMIN_NAME = '';            // your player name, e.g. 'Arslan'. Only this pl
 var ALLOWED_NAMES = [];         // everyone allowed to register, e.g. ['Arslan', 'bushra']
 var WORDS_FILE_ID = '';         // ID of "Wortschatz – Wortliste" (the long part of its URL)
 var LOGS_FILE_ID = '';          // ID of "Wortschatz – Logs"
+var EXAMPLES_FILE_ID = '';      // ID of "Wortschatz – Beispielsätze" (optional)
 /* ============================================== */
 var MAX_PLAYERS = 2, TOKEN_DAYS = 180, MAX_FAILS = 5, LOCK_MIN = 15, CHUNK = 45000;
 
@@ -38,8 +39,8 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 var BOOKS_ = {};
 function book_(which) {
   if (BOOKS_[which]) return BOOKS_[which];
-  var id = which === 'logs' ? LOGS_FILE_ID : which === 'words' ? WORDS_FILE_ID : '';
-  if (which !== 'acc' && !id) throw new Error('Set ' + (which === 'logs' ? 'LOGS_FILE_ID' : 'WORDS_FILE_ID') + ' at the top of the script.');
+  var id = which === 'logs' ? LOGS_FILE_ID : which === 'words' ? WORDS_FILE_ID : which === 'examples' ? EXAMPLES_FILE_ID : '';
+  if (which !== 'acc' && !id) throw new Error('Set ' + (which === 'logs' ? 'LOGS_FILE_ID' : which === 'examples' ? 'EXAMPLES_FILE_ID' : 'WORDS_FILE_ID') + ' at the top of the script.');
   return (BOOKS_[which] = which === 'acc' ? SpreadsheetApp.getActive() : SpreadsheetApp.openById(id));
 }
 function sheet_(k) { var s = book_(WHERE[k]).getSheetByName(TABS[k]); if (!s) throw new Error('Missing tab: ' + TABS[k]); return s; }
@@ -183,7 +184,7 @@ var API = {
           var ts = Number(a[0]), id = String(a[1]); if (!ts || !id || seen[ts + ':' + id] || !W[id] || ts > Date.now() + 864e5) return;
           seen[ts + ':' + id] = 1;
           var dt = new Date(ts), day = Utilities.formatDate(dt, tz, 'yyyy-MM-dd'), w = W[id];
-          rows.push([dt, day, pid, safe_(pname), id, safe_(String(w.de)), safe_(String(w.en)), MODE_NAMES[a[2]] || '', a[3] ? true : false, Math.max(0, Math.min(3600, Math.round(Number(a[4]) / 100) / 10)) || 0, safe_(String(a[5] == null ? '' : a[5]).slice(0, 120)), Number(a[6]) || '', tri_(a[7]), tri_(a[8])]);
+          rows.push([dt, day, pid, safe_(pname), id, safe_(String(w.de)), safe_(String(w.en)), MODE_NAMES[a[2]] || '', a[3] ? true : false, Math.max(0, Math.min(3600, Math.round(Number(a[4]) / 100) / 10)) || 0, safe_(String(a[5] == null ? '' : a[5]).slice(0, 120)), Number(a[6]) || '', tri_(a[7]), tri_(a[8]), safe_(String(a[9] == null ? '' : a[9]).slice(0, 250))]);
           var pd = perDay[day] = perDay[day] || {n: 0, c: 0}; pd.n++; if (a[3]) pd.c++;
         });
         if (rows.length) {
@@ -219,18 +220,34 @@ var API = {
 
   players: function (b) { auth_(b); return {players: playerList_()}; },
 
+  /** Example sentences: {id: [[de, en], [de, en]]}. Square brackets in de mark the word. */
+  examples: function () {
+    if (!EXAMPLES_FILE_ID) return {examples: {}, credit: ''};
+    var s = book_('examples').getSheetByName('Beispiele'); if (!s) return {examples: {}, credit: ''};
+    var v = s.getDataRange().getValues(), h = v.shift(), ex = {};
+    var g = function (r, k) { var i = h.indexOf(k); return i < 0 ? '' : String(r[i] || '').trim(); };
+    v.forEach(function (r) {
+      if (!g(r, 'id') || g(r, 'active').toUpperCase() === 'FALSE') return;
+      var list = [];
+      if (g(r, 'example1_de')) list.push([g(r, 'example1_de'), g(r, 'example1_en')]);
+      if (g(r, 'example2_de')) list.push([g(r, 'example2_de'), g(r, 'example2_en')]);
+      if (list.length) ex[g(r, 'id')] = list;
+    });
+    return {examples: ex, credit: 'Tatoeba (tatoeba.org), CC BY 2.0 FR'};
+  },
+
   /** Every logged answer of one player (for the analysis dashboard). */
   analytics: function (b) {
     auth_(b);
     var pid = String(b.player_id || ''), since = Date.now() - Math.min(Number(b.days) || 3650, 3650) * 864e5;
     var A = sheet_('attempts'), v = A.getDataRange().getValues(), h = v.shift(), modes = {};
     Object.keys(MODE_NAMES).forEach(function (m) { modes[MODE_NAMES[m]] = Number(m); });
-    var ia = h.indexOf('answer'), is = h.indexOf('session'), iw = h.indexOf('word_ok'), iar = h.indexOf('article_ok'), rows = [];
+    var ia = h.indexOf('answer'), is = h.indexOf('session'), iw = h.indexOf('word_ok'), iar = h.indexOf('article_ok'), ih = h.indexOf('hint'), rows = [];
     var tb = function (x) { return x === true || String(x).toUpperCase() === 'TRUE' ? 1 : x === false || String(x).toUpperCase() === 'FALSE' ? 0 : null; };
     v.forEach(function (r) {
       if (String(r[2]) !== pid) return;
       var ts = new Date(r[0]).getTime(); if (!(ts >= since)) return;
-      rows.push([ts, String(r[4]), modes[r[7]] || 0, r[8] === true || String(r[8]).toUpperCase() === 'TRUE' ? 1 : 0, Math.round(Number(r[9]) * 1000) || 0, ia >= 0 ? String(r[ia]) : null, is >= 0 ? (Number(r[is]) || 0) : 0, iw >= 0 ? tb(r[iw]) : null, iar >= 0 ? tb(r[iar]) : null]);
+      rows.push([ts, String(r[4]), modes[r[7]] || 0, r[8] === true || String(r[8]).toUpperCase() === 'TRUE' ? 1 : 0, Math.round(Number(r[9]) * 1000) || 0, ia >= 0 ? String(r[ia]) : null, is >= 0 ? (Number(r[is]) || 0) : 0, iw >= 0 ? tb(r[iw]) : null, iar >= 0 ? tb(r[iar]) : null, ih >= 0 ? String(r[ih] || '') : null]);
     });
     return {rows: rows, players: playerList_()};
   },
@@ -301,7 +318,7 @@ var API = {
 };
 
 /* ---------- storage details ---------- */
-var ATTEMPT_COLS = ['timestamp', 'date', 'player_id', 'player', 'word_id', 'german', 'english', 'mode', 'correct', 'seconds', 'answer', 'session', 'word_ok', 'article_ok'];
+var ATTEMPT_COLS = ['timestamp', 'date', 'player_id', 'player', 'word_id', 'german', 'english', 'mode', 'correct', 'seconds', 'answer', 'session', 'word_ok', 'article_ok', 'hint'];
 function ensureAttemptCols_(A) {
   var h = A.getRange(1, 1, 1, A.getLastColumn()).getValues()[0];
   if (h.length < ATTEMPT_COLS.length) A.getRange(1, h.length + 1, 1, ATTEMPT_COLS.length - h.length).setValues([ATTEMPT_COLS.slice(h.length)]);

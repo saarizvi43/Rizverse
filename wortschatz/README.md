@@ -14,6 +14,7 @@ GitHub Pages (this folder)          Google Apps Script web app           Three G
 index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ──▶  Wortschatz – Wortliste  (one tab per area)
                                                                           Wortschatz – Logs       (Attempts, Daily)
                                                                           Wortschatz – Konten & Einstellungen (Players, State)
+                                                                          Wortschatz – Beispielsätze (Beispiele: example sentences, beta)
    │  offline queue in the browser,
    │  synced every few seconds
    └─ sw.js + manifest: installable, works offline
@@ -32,6 +33,7 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 - Konten & Einstellungen (script lives here): https://docs.google.com/spreadsheets/d/1xIbr5cqC8iCGDaKc6--A5UlQVhCLs3dIMavut3JtLh4/edit
 - Wortliste: https://docs.google.com/spreadsheets/d/1_Tm8XFZQZHZ-K_tTxXg-K0BJdLZwqw3dhrMIwfcQHPk/edit
 - Logs: https://docs.google.com/spreadsheets/d/1zjI-X3-9TPU2AML1xlBO3vQiFkBBeas7O8gU56H53fo/edit
+- Beispielsätze: https://docs.google.com/spreadsheets/d/1YIIvQBZbczFm-2q_kLGSvEUTWzYk9I1ZK0ESeaShMRQ/edit
 - Web app: deployed as *Execute as: Me*, *Who has access: Anyone*. Players never sign in to Google.
 - After editing the script: **Deploy → Manage deployments → Edit → New version** (keeps the same URL). A *New deployment* creates a new URL, which must then go into `config.js`.
 
@@ -39,8 +41,9 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 | File | Tab | Contents |
 |---|---|---|
 | Wortliste | `1 Alltag` … `9 Hochschule & Sonstiges` | One tab per area: id, category, type, article, german, plural, english, order, active. The leading number is the area's fixed code (1 everyday, 2 elektro, 3 mechanik, 4 embedded, 5 energie, 6 informatik, 7 statistik, 8 mlds, 9 sonstiges); a new tab with a new number becomes a new area. |
-| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds, answer (typed text, chosen option, article, or (no answer) / (self: …) / (override)), session (start time of the session), word_ok and article_ok (TRUE/FALSE, empty when not tested). Two-step multiple choice answers are logged as `article|option`. Rows before 29 Nov 2026 23:30 have no answer/session. |
+| Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds, answer (typed text, chosen option, article, or (no answer) / (self: …) / (override)), session (start time of the session), word_ok and article_ok (TRUE/FALSE, empty when not tested), hint (the example sentence shown before answering, if any). Two-step multiple choice answers are logged as `article|option`. Rows before 29 Nov 2026 23:30 have no answer/session. |
 | Logs | Daily | One row per player per day: answers, correct, accuracy, mastered |
+| Beispielsätze | Beispiele | id, word, example1_de/en, example2_de/en, source, active. `[brackets]` mark the word (highlighted, or a gap before answering in English → German). Beta: 291 everyday words from Tatoeba (CC BY 2.0 FR), chosen with spaCy lemmatisation: 4–11 words, mostly known vocabulary, no dark topics. |
 | Konten | Players | name, salted PIN hash, settings (JSON), summary (JSON) |
 | Konten | State | Per-player word progress as JSON over part1–part5. Don't edit by hand. |
 
@@ -66,6 +69,7 @@ Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret i
 - Modes: 1 typed DE→EN, 2 typed EN→DE (with article), 3 der/die/das, 4 multiple choice DE→EN, 5 multiple choice EN→DE (3 distractors from the same area, type and category where possible).
 - Order: `shuffle` shuffles each session; `newOrder` = mixed (random among the next ~100 most common, default), order, or random. Several focus areas are interleaved.
 - Articles: setting `articles` = separate (default: right word + wrong article counts as known, article tracked in state[11..13] and re-practised; a noun is mastered when its article was also right 3× in a row), part (wrong article = wrong), off. Multiple choice for nouns is two-step (article row + options without articles) in both directions. Result colours: green right, red wrong, yellow article-only mistake.
+- Example sentences (setting `examples`): a “💬 Example sentence” button before answering (German with the word highlighted; in English → German the word is a gap and the English translation is shown). After a correct answer both sentences are shown with audio; after a wrong one none (the word comes back later). Credit line: Tatoeba, CC BY 2.0 FR.
 - Cards show how often a word was seen; ⚠ warning when wrong ≥ 2 times and at least as often as right.
 - Points = correct answers + 10 × mastered words.
 
@@ -74,6 +78,8 @@ Auth: the server returns a token `playerId.HMAC(playerId)`; the signing secret i
 Articles and plurals were written by hand and may contain errors: fix them in the Words tab or via Edit in the app.
 
 ## Ideas / to do
+- Extend Tatoeba sentences to all everyday words (script: match by lemma with spaCy de_core_news_sm, pick 2 per word); Fach sentences written by hand (option A); fill-in-the-gap mode
+- Lecture-language area (Bildungssprache) built from the user's own lecture notes
 - Link from the Rizverse home page
 - Example sentences per word
 - Two-device conflict: word state is last-writer-wins if the same player practises on two devices at the same moment

@@ -9,7 +9,7 @@ const fmtDay = n => new Date(n * 864e5).toLocaleDateString('en-GB', {day: 'numer
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3200); }
 
-const DEF = {nick: '', areas: ['everyday'], shuffle: true, newOrder: 'mixed', articles: 'separate', masteryCount: 5, inARow: true, minDays: 2, session: 20, newPerDay: 15,
+const DEF = {nick: '', areas: ['everyday'], shuffle: true, newOrder: 'mixed', articles: 'separate', examples: true, masteryCount: 5, inARow: true, minDays: 2, session: 20, newPerDay: 15,
   modes: {de2en: true, en2de: true, art: true, mc1: true, mc2: true}, answer: 'typed', typos: true, voice: 'claude:buttery', rate: 0.9, autoSpeak: false,
   goal: 300, goalDate: '2027-05-31'};
 const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
@@ -33,7 +33,7 @@ let players = [], names = {};
 let view = 'practice';
 
 /* ---------- words ---------- */
-let AREAS = [], AREA_LABEL = {};
+let AREAS = [], AREA_LABEL = {}, EX = {}, EX_CREDIT = '';
 const LEGACY_AREA = {alltag: 'everyday'};
 function setWords(rows, areas) {
   if (!areas) { const seen = [...new Set(rows.map(r => LEGACY_AREA[r[1]] || r[1]))]; areas = seen.map(c => [c, ({everyday: '1 Alltag', elektro: '2 Elektrotechnik'})[c] || c]); }
@@ -125,10 +125,19 @@ function record(id, res, mode, ms, given) {
   else s[5] = art ? Math.max(s[5], t + INTERVALS[s[4]]) : t + 1;  // article drill only: reschedule, keep the word's streak
   if (summary.lastActive !== t) { summary.streak = summary.lastActive === t - 1 ? (summary.streak || 0) + 1 : 1; summary.lastActive = t; }
   const okLogged = wordScore === null ? !!art : wordScore;
-  const a = [Date.now(), id, mode, okLogged ? 1 : 0, Math.round(ms), String(given ?? '').slice(0, 120), sessionId, res.word === null || res.word === undefined ? '' : res.word ? 1 : 0, art === null || art === undefined ? '' : art ? 1 : 0];
+  const a = [Date.now(), id, mode, okLogged ? 1 : 0, Math.round(ms), String(given ?? '').slice(0, 120), sessionId, res.word === null || res.word === undefined ? '' : res.word ? 1 : 0, art === null || art === undefined ? '' : art ? 1 : 0, cur && cur.hint ? cur.hint : ''];
   dayLog.push(a); pending.push(a);
   markDirty();
   return {score: okLogged, kind: res.word === false || (wordScore === false && art !== false) ? 'bad' : art === false ? 'art' : 'ok'};
+}
+
+/* ---------- example sentences ---------- */
+const exPlain = s => s.replace(/[\[\]]/g, '');
+const exMark = s => esc(s).replace(/\[([^\]]*)\]/g, '<mark>$1</mark>');
+const exGap = s => esc(s).replace(/\[([^\]]*)\]/g, (m, x) => '<span class="gap">' + '_'.repeat(Math.max(3, Math.min(12, x.length))) + '</span>');
+async function loadExamples() {
+  const c = ls.getJ('wst-ex', null); if (c) { EX = c.examples || {}; EX_CREDIT = c.credit || ''; }
+  try { const r = await api('examples'); EX = r.examples || {}; EX_CREDIT = r.credit || ''; ls.setJ('wst-ex', {examples: EX, credit: EX_CREDIT}); } catch (e) { /* older script or offline: keep cache */ }
 }
 
 /* ---------- settings from older versions ---------- */
@@ -326,11 +335,28 @@ function nextCard(keep) {
     <div class="prompt" lang="${cur.mode === 2 || cur.mode === 5 ? 'en' : 'de'}">${prompt}</div><div class="hint">${hint}</div>
     ${s ? `<div class="seen">Seen ${s[0]}× before · right ${s[1]}× · wrong ${s[2]}×</div>` : ''}
     ${s && s[2] >= 2 && s[2] >= s[1] ? `<div class="warn" role="note">⚠ Tricky word: you got it wrong ${s[2]} of ${s[0]} times. Take your time.</div>` : ''}
-    ${sayFirst ? `<div style="margin-bottom:18px">${speakBtn(sayFirst)}</div>` : ''}
+    ${sayFirst || (S.examples && EX[w.id]) ? `<div class="row" style="margin-bottom:14px">${sayFirst ? speakBtn(sayFirst) : ''}${S.examples && EX[w.id] ? `<button class="speak" id="hintBtn" ${cur.hint ? 'disabled' : ''}>💬 Example sentence</button>` : ''}</div>` : ''}
+    <div id="hint">${cur.hint ? hintHTML(w) : ''}</div>
     <div class="answer" id="ans">${answer}</div><div id="fb"></div></div>`;
   shownAt = performance.now();
   const inp = $('#inp'); if (inp) inp.focus();
   if (S.autoSpeak && sayFirst) speak(sayFirst);
+}
+function hintHTML(w) {
+  const ex = EX[w.id] && EX[w.id][cur.hintIdx || 0]; if (!ex) return '';
+  const enPrompt = cur.mode === 2 || cur.mode === 5;
+  return `<div class="exbox hintbox" lang="de"><span class="exlab">Example</span><div>${enPrompt ? exGap(ex[0]) : exMark(ex[0])}</div>${enPrompt && ex[1] ? `<div class="exen" lang="en">${esc(ex[1])}</div>` : ''}</div>`;
+}
+function showHint() {
+  const w = BYID[cur.id]; if (!w || !EX[w.id] || answered) return;
+  cur.hintIdx = Math.floor(Math.random() * EX[w.id].length);
+  cur.hint = exPlain(EX[w.id][cur.hintIdx][0]);
+  $('#hint').innerHTML = hintHTML(w); const b = $('#hintBtn'); if (b) b.disabled = true;
+  const i = $('#inp'); if (i) i.focus();
+}
+function examplesHTML(w) {
+  const list = EX[w.id]; if (!list) return '';
+  return `<div class="exbox" lang="de"><span class="exlab">Examples</span>${list.map(([de, en]) => `<div class="exrow"><div>${exMark(de)} <button class="speak sm" data-speak="${esc(exPlain(de))}" aria-label="Read sentence aloud">🔊</button></div>${en ? `<div class="exen" lang="en">${esc(en)}</div>` : ''}</div>`).join('')}<div class="credit">${esc(EX_CREDIT || 'Tatoeba (tatoeba.org), CC BY 2.0 FR')}</div></div>`;
 }
 const inputBlock = ph => `<form id="af" class="row" autocomplete="off"><input id="inp" placeholder="${esc(ph)}" autocapitalize="off" spellcheck="false" style="flex:1 1 220px"><button type="submit">Check</button><button type="button" class="ghost" id="dunno">I don’t know</button></form>`;
 const revealBlock = () => `<div class="row"><button id="reveal">Show answer</button></div>`;
@@ -378,6 +404,7 @@ function showFeedback(kind, info, w) {
     ${info.note || artNote ? `<p class="small">${esc([info.note, artNote].filter(Boolean).join(' '))}</p>` : ''}${line}
     <div class="row" style="margin-top:12px">${speakBtn(deFull(w))}<button id="next" class="accent">Next (Enter)</button>
     <button class="ghost" id="flipres">${kind === 'ok' ? 'Count as wrong' : 'I was right'}</button></div>
+    ${kind !== 'bad' ? examplesHTML(w) : ''}
     <p class="small muted" style="margin:8px 0 0">Seen ${s[0]}× · correct ${s[1]}× · streak ${s[3]}${hasArt(w) && s[11] ? ` · article right ${s[12]} of ${s[11]}` : ''}${isMastered(s, w.id) ? ' · mastered' : wordMastered(s) && artTested(w) && S.articles === 'separate' ? ' · word mastered, article not yet' : ''}</p></div>`;
   const ans = $('#ans'); if (ans) ans.querySelectorAll('button,input').forEach(e => e.disabled = true);
   $('#next').focus();
@@ -419,6 +446,7 @@ document.addEventListener('click', e => {
   if (b.id === 'reveal') { const w = BYID[cur.id]; $('#ans').innerHTML = `<div class="fb"><b class="big" lang="${cur.mode === 2 ? 'de' : 'en'}">${esc(cur.mode === 2 ? deFull(w) : w.en)}</b></div><div class="row" style="margin-top:12px"><button id="knew" class="accent">I knew it</button><button class="ghost" id="didnt">I didn’t</button></div>`; $('#knew').focus(); if (cur.mode === 2) speak(deFull(w)); return; }
   if (b.id === 'knew') { $('#ans').innerHTML = ''; return finish({word: true, art: null}, {given: '(self: knew)'}); }
   if (b.id === 'didnt') { $('#ans').innerHTML = ''; return finish({word: false, art: null}, {given: '(self: did not know)'}); }
+  if (b.id === 'hintBtn') return showHint();
   if (b.id === 'next') { cur = null; return nextCard(); }
 });
 document.addEventListener('keydown', e => {
@@ -652,6 +680,7 @@ function renderSettings() {
       <div><label for="s_ans">Answer style</label><select id="s_ans"><option value="typed" ${S.answer === 'typed' ? 'selected' : ''}>Type the answer</option><option value="self" ${S.answer === 'self' ? 'selected' : ''}>Show answer, then mark yourself</option></select></div>
       <div><label for="s_no">New words come</label><select id="s_no">${[['mixed', 'Mixed: random among the next most common'], ['order', 'Strictly in frequency order'], ['random', 'Completely random']].map(([v, l]) => `<option value="${v}" ${S.newOrder === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       ${ck('s_sh', S.shuffle, 'Shuffle the cards in each session')}
+      ${ck('s_ex', S.examples, 'Offer an example sentence before answering (beta)')}
       <div><label for="s_art">Articles (der / die / das)</label><select id="s_art">${[['separate', 'Scored separately (recommended)'], ['part', 'Part of the answer: wrong article = wrong'], ['off', 'Not tested']].map(([v, l]) => `<option value="${v}" ${S.articles === v ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">Scored separately: a right word with a wrong article counts as known; the article gets its own practice. A noun is mastered once its article was also right ${ART_SOLID} times in a row.</span></div>
       <div style="grid-column:1/-1"><label>Question types</label></div>
       ${ck('s_m1', S.modes.de2en, 'Type: German → English')}${ck('s_m2', S.modes.en2de, 'Type: English → German (with article)')}${ck('s_m4', S.modes.mc1, 'Multiple choice: German → English')}${ck('s_m5', S.modes.mc2, 'Multiple choice: English → German')}${ck('s_m3', S.modes.art, 'der / die / das drill (articles only)')}${ck('s_ty', S.typos, 'Accept one-letter typos')}
@@ -680,7 +709,7 @@ function renderSettings() {
     const num = (id, lo, hi, d) => { const v = Math.round(+$('#' + id).value); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
     const areas = [...document.querySelectorAll('input[name=area]:checked')].map(x => x.value);
     if (!areas.length) { toast('Pick at least one focus area.'); return; }
-    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), areas, otherPct: +$('#s_mix').value, newOrder: $('#s_no').value, shuffle: $('#s_sh').checked, articles: $('#s_art').value,
+    S = {...S, nick: $('#s_nick').value.trim().slice(0, 40), areas, otherPct: +$('#s_mix').value, newOrder: $('#s_no').value, shuffle: $('#s_sh').checked, articles: $('#s_art').value, examples: $('#s_ex').checked,
       masteryCount: num('s_mc', 1, 20, 5), minDays: num('s_md', 1, 10, 2), inARow: $('#s_row').checked,
       session: num('s_ss', 5, 100, 20), newPerDay: num('s_np', 0, 100, 15), answer: $('#s_ans').value,
       modes: {de2en: $('#s_m1').checked, en2de: $('#s_m2').checked, art: $('#s_m3').checked, mc1: $('#s_m4').checked, mc2: $('#s_m5').checked}, typos: $('#s_ty').checked,
@@ -746,6 +775,7 @@ async function start(tk, pid, name, isNew, adm) {
   pending = ls.getJ('wst-q-' + uid, []);
   if (local) { state = local.state || {}; S = normSettings(local.settings); summary = local.summary || {}; if (local.dayLogKey === dayKey(dayNum())) { dayLog = local.dayLog || []; dayLogKey = local.dayLogKey; } }
   if (!dayLogKey) dayLogKey = dayKey(dayNum());
+  { const c = ls.getJ('wst-ex', null); if (c) { EX = c.examples || {}; EX_CREDIT = c.credit || ''; } }
   const cached = ls.getJ('wst-words2', null);
   if (cached) setWords(cached.words, cached.areas);
   $('#tabs').classList.remove('hidden'); updateWho();
@@ -757,6 +787,7 @@ async function start(tk, pid, name, isNew, adm) {
       state = me.state || {}; for (const k in state) state[k] = [...state[k]];
       S = normSettings(me.settings); summary = {...(me.summary || {})};
     }
+    loadExamples().then(() => { if (view === 'practice' && cur && !answered) nextCard(true); });
     names[uid] = me.name; isAdmin = !!me.isAdmin; ls.setJ('wst-session', {token, uid, name: me.name, isAdmin}); setPlayers(me.players); online = true;
     saveLocal();
     if (pending.length) flush();
