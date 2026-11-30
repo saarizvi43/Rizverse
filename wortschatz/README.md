@@ -33,7 +33,7 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 - Konten & Einstellungen (script lives here): https://docs.google.com/spreadsheets/d/1xIbr5cqC8iCGDaKc6--A5UlQVhCLs3dIMavut3JtLh4/edit
 - Wortliste: https://docs.google.com/spreadsheets/d/1_Tm8XFZQZHZ-K_tTxXg-K0BJdLZwqw3dhrMIwfcQHPk/edit
 - Logs: https://docs.google.com/spreadsheets/d/1zjI-X3-9TPU2AML1xlBO3vQiFkBBeas7O8gU56H53fo/edit
-- Beispielsätze: https://docs.google.com/spreadsheets/d/1YIIvQBZbczFm-2q_kLGSvEUTWzYk9I1ZK0ESeaShMRQ/edit
+- Beispielsätze: https://docs.google.com/spreadsheets/d/10EK94a1IktlWDHK5aAzuUhTp1-pDK6CGH_F7ZQZ89Hk/edit
 - Web app: deployed as *Execute as: Me*, *Who has access: Anyone*. Players never sign in to Google.
 - After editing the script: **Deploy → Manage deployments → Edit → New version** (keeps the same URL). A *New deployment* creates a new URL, which must then go into `config.js`.
 
@@ -43,7 +43,7 @@ index.html + app.js  ── POST JSON ─▶  Code.gs (bound to Konten file) ─
 | Wortliste | `1 Alltag` … `9 Hochschule & Sonstiges` | One tab per area: id, category, type, article, german, plural, english, order, active. The leading number is the area's fixed code (1 everyday, 2 elektro, 3 mechanik, 4 embedded, 5 energie, 6 informatik, 7 statistik, 8 mlds, 9 sonstiges); a new tab with a new number becomes a new area. |
 | Logs | Attempts | One row per answer: timestamp, date, player, word, mode, correct, seconds, answer (typed text, chosen option, article, or (no answer) / (self: …) / (override)), session (start time of the session), word_ok and article_ok (TRUE/FALSE, empty when not tested), hint (the example sentence shown before answering, if any). Two-step multiple choice answers are logged as `article|option`. Rows before 29 Nov 2026 23:30 have no answer/session. |
 | Logs | Daily | One row per player per day: answers, correct, accuracy, mastered |
-| Beispielsätze | Beispiele | id, word, example1_de/en, example2_de/en, source, active. `[brackets]` mark the word (highlighted, or a gap before answering in English → German). Beta: 291 everyday words from Tatoeba (CC BY 2.0 FR), chosen with spaCy lemmatisation: 4–11 words, mostly known vocabulary, no dark topics. |
+| Beispielsätze | Beispiele | id, word, example1_de/en, example2_de/en, source, active. `[brackets]` mark the word (highlighted, or a gap before answering in English → German). All everyday words (1,346 of 1,354) from Tatoeba (CC BY 2.0 FR), chosen with spaCy lemmatisation: 4–11 words, mostly known vocabulary, no dark topics. |
 | Konten | Players | name, salted PIN hash, settings (JSON), summary (JSON) |
 | Konten | State | Per-player word progress as JSON over part1–part5. Don't edit by hand. |
 
