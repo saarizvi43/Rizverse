@@ -1,10 +1,13 @@
-// Keeps the app usable offline. Data calls to Google are never cached.
-const CACHE = 'wst-v6';
-const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+// Wortschatz Trainer moved to https://saarizvi43.github.io/wortschatz/
+// This replaces the old service worker: it clears the old offline cache,
+// unregisters itself and sends open windows to the new address.
+self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(
+    caches.keys()
+      .then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('wst-') === 0; }).map(function (k) { return caches.delete(k); })); })
+      .then(function () { return self.registration.unregister(); })
+      .then(function () { return self.clients.matchAll({ type: 'window' }); })
+      .then(function (cs) { cs.forEach(function (c) { c.navigate('https://saarizvi43.github.io/wortschatz/'); }); })
+  );
 });
