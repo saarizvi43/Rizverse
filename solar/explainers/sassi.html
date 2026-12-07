@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sassi Shadow Explainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday-technical explainer for a researcher and his students; calm, precise
+   IDEA a desert heliostat field at a low winter sun: mirrors, their shadows, the receiver's view
+   PICTURE live 3D pair (or radial field) beside the mirror-plane view where Sassi's strips do the counting
+   COLOUR white ground, sand field, steel-blue mirrors, plum for shading, coral for blocking, sun gold
+   TYPE Archivo display + Inter text
+   LAYOUT laptop: two pictures side by side, readout + controls under; phone: title, pictures stacked, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1218);--ink:light-dark(#14161c,#e9ecf2);--mut:light-dark(#5b6170,#9aa3b5);--line:light-dark(#e2e4ea,#2a303c);--panel:light-dark(#f7f3ea,#171c25);--sand:light-dark(#efe4cc,#2b261c);--mir:light-dark(#3f7fc4,#6aa5e6);--back:light-dark(#9aa0aa,#4a505c);--shd:light-dark(#4b2e83,#b99cf2);--blk:light-dark(#d9462b,#ff8a6e);--sun:#f2a10f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.2vw,46px);text-wrap:balance;max-width:22ch}
+h2{font-size:clamp(24px,2.8vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin:0 0 6px}
+.lede{color:var(--mut);max-width:68ch;margin:12px 0 0}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 32px}
+.tabs{display:flex;gap:6px;background:var(--panel);padding:5px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{font:500 15px Inter,sans-serif;border:0;background:none;color:var(--ink);padding:10px 16px;border-radius:8px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column}
+.cap{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut);margin:0 4px 8px;flex-wrap:wrap}
+.cap b{color:var(--ink);font-weight:600}
+.fig{position:relative;min-height:380px;flex:1}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:16px}
+.num{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.num span{display:block;font-size:14px;color:var(--mut)}
+.num strong{font:700 clamp(24px,3vw,32px) Archivo,sans-serif;white-space:nowrap}
+.note{margin-top:10px;font-size:14px;color:var(--mut)}
+.flag{display:inline-block;margin:6px 8px 0 0;padding:3px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line)}
+.flag.bad{border-color:var(--blk);color:var(--blk)}
+.flag.ok{color:var(--mut)}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px 22px;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ctrl label{display:flex;flex-direction:column;font-size:14px;color:var(--mut);gap:4px}
+.ctrl label b{color:var(--ink);font-weight:600;white-space:nowrap}
+.row{display:flex;justify-content:space-between;gap:8px}
+input[type=range]{width:100%;accent-color:var(--sun);height:30px}
+select{font:16px Inter,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.chk{flex-direction:row!important;align-items:center;gap:10px!important;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--sun)}
+.btn{font:600 15px Inter,sans-serif;background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;align-self:end}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin:8px 4px 0}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+[hidden]{display:none!important}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:18px}
+.step{border-top:2px solid var(--ink);padding-top:12px}
+.step svg{width:100%;height:120px;display:block;margin:6px 0 10px;background:var(--panel);border-radius:10px}
+.step p{margin:0;font-size:15.5px}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.breaks{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:18px;margin-top:6px}
+.breaks div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.breaks p{margin:0;font-size:15px}
+.sand{background:var(--sand)}
+.small{font-size:13px;color:var(--mut)}
+
+.wk{display:grid;grid-template-columns:minmax(0,16em) minmax(0,1fr);gap:8px 28px;padding:20px 0;border-top:1px solid var(--line)}
+.wk h3{font-size:19px}.wk p{margin:4px 0 0;color:var(--mut);font-size:15px}
+.eq{font:14px/1.7 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}
+.eq b{color:var(--sun);font-weight:600}.eq .k{color:var(--mut)}.eq .s{color:var(--shd);font-weight:600}.eq .r{color:var(--blk);font-weight:600}
+.pj{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21em),1fr));gap:12px}
+.pj h4{margin:0 0 6px;font:600 15px Inter,sans-serif}
+.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;font-size:14px;min-width:100%}
+.tbl th,.tbl td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th{color:var(--mut);font-weight:500}.tbl td.mx{background:color-mix(in srgb,var(--sun) 28%,transparent);font-weight:600}
+.big{font:700 clamp(26px,3vw,34px) Archivo,sans-serif}
+@media(max-width:700px){.wk{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.fig{min-height:320px}}
+</style>
+</head>
+<body>
+<div style="font:600 14px Inter,system-ui,sans-serif;padding:10px 16px;background:#00463c;"><a href="../index.html#map" style="color:#e6f5c8;text-decoration:none;margin-right:18px">← Solar learning map</a><a href="../../index.html" style="color:#e6f5c8;text-decoration:none">Rizverse</a></div>
+
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>How Sassi finds a shadow with one point</h1>
+    <p class="lede">Sassi (1983) gets the shaded and blocked part of a heliostat by projecting only the centre of each neighbour, sliding a copy of the mirror there, and counting the overlap strip by strip. Turn the sun, move the neighbour, or click any mirror in the field.</p>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tPair" aria-selected="true">Two heliostats</button>
+    <button role="tab" id="tField" aria-selected="false">Radial field</button>
+  </div>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <div class="stage">
+    <div class="card">
+      <div class="cap"><span id="capL"><b>3D view</b> · drag to orbit</span><span id="sunTxt"></span></div>
+      <div class="fig" id="leftFig"><svg id="v3d" aria-label="3D view of two heliostats"></svg><canvas id="vfield" hidden aria-label="Top view of a radial staggered heliostat field"></canvas></div>
+      <div class="legend" id="legL"><span><i style="background:var(--mir)"></i>mirror front</span><span><i style="background:var(--shd)"></i>shading</span><span><i style="background:var(--blk)"></i>blocking</span><span><i style="background:var(--sun)"></i>sun ray</span></div>
+    </div>
+    <div class="card">
+      <div class="cap"><span><b>As the target mirror sees it</b> · its own x–y plane</span><span id="capR"></span></div>
+      <div class="fig"><svg id="vplane" aria-label="Mirror plane with projected shadows and strips"></svg></div>
+      <div class="legend"><span><i style="border:2px dashed var(--ink);height:10px"></i>Sassi rectangle</span><span><i style="background:var(--shd);opacity:.45"></i>true shadow</span><span><i style="background:var(--blk);opacity:.45"></i>true block</span><span><i style="background:var(--sun)"></i>strip height R(i)</span></div>
+    </div>
+  </div>
+
+  <div class="read">
+    <div class="num"><span>Sassi loss</span><strong id="oS">–</strong></div>
+    <div class="num"><span>Exact geometry loss</span><strong id="oE">–</strong></div>
+    <div class="num"><span>Sassi minus exact</span><strong id="oD">–</strong></div>
+    <div class="num"><span>Work for this mirror</span><strong id="oW">–</strong></div>
+  </div>
+  <div class="note" id="flags"></div>
+
+  <div class="ctrl">
+    <label>Site<select id="lat"><option value="24.7">Riyadh, 24.7° N</option><option value="37.4">Seville (PS10), 37.4° N</option><option value="40.1">Dunhuang, 40.1° N</option><option value="34.3">Xi'an, 34.3° N</option></select></label>
+    <label><span class="row">Day of year<b id="dayV"></b></span><input type="range" id="day" min="1" max="365" value="355"></label>
+    <label><span class="row">Solar time<b id="hourV"></b></span><input type="range" id="hour" min="6" max="18" step="0.25" value="9"></label>
+    <label>Losses to count<select id="mode"><option value="both">Shading and blocking</option><option value="shd">Shading only</option><option value="blk">Blocking only</option></select></label>
+    <label><span class="row">Strips per edge, n<b id="nV"></b></span><input type="range" id="n" min="2" max="40" value="12"></label>
+    <button class="btn" id="play" type="button">Play the day</button>
+    <label class="pair">Heliostats in the scene<select id="kn"><option value="1">2: target + 1 neighbour</option><option value="2">3: target + 2 neighbours</option></select></label>
+    <label class="pair"><span class="row">Neighbour 1 distance<b id="distV"></b></span><input type="range" id="dist" min="6" max="30" step="0.5" value="10"></label>
+    <label class="pair"><span class="row">Neighbour 1 bearing from target<b id="nbV"></b></span><input type="range" id="nb" min="0" max="355" step="5" value="160"></label>
+    <label class="pair"><span class="row">Neighbour 1 pivot height difference<b id="dzV"></b></span><input type="range" id="dz" min="-3" max="3" step="0.25" value="0"></label>
+    <label class="pair n2"><span class="row">Neighbour 2 distance<b id="d2V"></b></span><input type="range" id="d2" min="6" max="30" step="0.5" value="11"></label>
+    <label class="pair n2"><span class="row">Neighbour 2 bearing from target<b id="b2V"></b></span><input type="range" id="b2" min="0" max="355" step="5" value="115"></label>
+    <label class="pair"><span class="row">Target bearing from tower<b id="tbV"></b></span><input type="range" id="tb" min="0" max="355" step="5" value="0"></label>
+    <label class="fld" hidden><span class="row">Rows<b id="rowsV"></b></span><input type="range" id="rows" min="3" max="10" value="8"></label>
+    <label class="fld" hidden><span class="row">Spacing factor<b id="spcV"></b></span><input type="range" id="spc" min="0.75" max="1.6" step="0.05" value="1"></label>
+    <label class="fld" hidden>Colour the field by<select id="col"><option value="sassi">Sassi loss</option><option value="exact">Exact geometry loss</option><option value="err">Sassi minus exact</option></select></label>
+  </div>
+  <p class="small">Model: heliostats 12 m × 9 m on 5 m pivots, receiver at 100 m, azimuth–elevation tracking, sun position from Cooper's declination formula. "Exact geometry" projects all four corners of each neighbour with its own orientation and samples the target mirror on a grid; it is a check, not a ray tracer.</p>
+</div></main>
+
+<section class="band sand"><div class="wrap">
+  <h2>The method in four moves</h2>
+  <div class="steps">
+    <div class="step"><svg viewBox="0 0 240 120"><circle cx="30" cy="26" r="12" fill="var(--sun)"/><rect x="104" y="40" width="44" height="12" transform="rotate(-25 126 46)" fill="var(--mir)"/><rect x="170" y="70" width="44" height="12" transform="rotate(-25 192 76)" fill="var(--mir)"/><line x1="40" y1="32" x2="200" y2="96" stroke="var(--sun)" stroke-width="2" stroke-dasharray="5 4"/><text x="150" y="112" font-size="12" fill="var(--mut)">same rule toward the tower</text></svg>
+      <h3>1 · Pick the light</h3><p>For shading, light comes from the sun, direction <code>S</code>. For blocking, run it backwards: the receiver "looks" at the mirror along <code>R</code>. One routine serves both; only the vector changes.</p></div>
+    <div class="step"><svg viewBox="0 0 240 120"><polygon points="150,30 214,46 204,96 140,80" fill="var(--mir)" opacity=".35"/><circle cx="60" cy="40" r="5" fill="var(--ink)"/><line x1="60" y1="40" x2="176" y2="64" stroke="var(--sun)" stroke-width="2"/><circle cx="176" cy="64" r="5" fill="var(--shd)"/><text x="46" y="28" font-size="12" fill="var(--mut)">P</text><text x="182" y="58" font-size="12" fill="var(--mut)">C</text></svg>
+      <h3>2 · Throw only the centre</h3><p>Send the neighbour's centre <code>P</code> along the light until it hits the target's plane: <code>C = P − V·(N·P)/(N·V)</code>. Then read <code>C</code> in the mirror's own axes as <code>(xe, ye)</code>.</p></div>
+    <div class="step"><svg viewBox="0 0 240 120"><rect x="70" y="30" width="110" height="70" fill="var(--mir)" opacity=".3" stroke="var(--ink)"/><rect x="40" y="56" width="110" height="70" fill="none" stroke="var(--ink)" stroke-dasharray="5 4"/><rect x="70" y="56" width="80" height="44" fill="var(--shd)" opacity=".55"/><text x="96" y="82" font-size="12" fill="#fff">u × v</text></svg>
+      <h3>3 · Slide a copy</h3><p>If mirrors are parallel, the shadow is the mirror itself, slid by <code>(xe, ye)</code>. Two equal rectangles offset that way overlap in <code>u = Lx − |xe|</code> by <code>v = Ly − |ye|</code>.</p></div>
+    <div class="step"><svg viewBox="0 0 240 120"><rect x="30" y="20" width="180" height="90" fill="var(--mir)" opacity=".2" stroke="var(--ink)"/><g fill="var(--sun)"><rect x="34" y="72" width="16" height="38"/><rect x="52" y="72" width="16" height="38"/><rect x="70" y="60" width="16" height="50"/><rect x="88" y="60" width="16" height="50"/><rect x="106" y="60" width="16" height="50"/><rect x="124" y="84" width="16" height="26"/><rect x="142" y="84" width="16" height="26"/></g></svg>
+      <h3>4 · Comb the edge</h3><p>Cut the edge into <code>n</code> strips. Each strip keeps the tallest shadow that covers it, <code>R(i) = max F(i,j)</code>, so overlapping shadows are never counted twice. Loss = <code>ΣR(i) / (n·Ly)</code>.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="work"><div class="wrap">
+  <h2>The equations, one by one</h2>
+  <p class="lede" style="margin:0 0 6px">Every number below is recomputed from the scene above: change the time, move a neighbour or click another mirror in the field, and the whole chain updates. Lengths are in metres, vectors are unit vectors in east–north–up axes with the target's pivot as origin.</p>
+  <div id="steps"></div>
+</div></section>
+
+<section class="band sand"><div class="wrap">
+  <h2>When the shortcut stops being exact</h2>
+  <div class="breaks">
+    <div><h3>Neighbours are not parallel</h3><p>Each heliostat aims at the tower from its own spot, so its normal differs. The true shadow is a skewed quadrilateral, not a slid rectangle. Watch the dashed rectangle drift from the filled shape near the tower and at the field's east and west edges.</p></div>
+    <div><h3>Pivots at different heights</h3><p>Sassi notes images never reach the upper edge, which is what lets the max work. That holds only when pivots share a height. Set a height difference in the pair view and the image can climb to the top edge.</p></div>
+    <div><h3>Mirror edges not horizontal</h3><p>The method reads <code>C</code> in axes where one edge stays horizontal: true for azimuth–elevation tracking only. Roll–pitch or ganged heliostats rotate the edges, and the rectangle test no longer matches the mirror.</p></div>
+  </div>
+  <p class="small" style="margin-top:16px">Sassi writes his frame as X south, Y east, Z up; this page uses east–north–up. Any right-handed, z-up frame gives the same overlap: only the sign convention of x<sub>e</sub>, and so the a/b/c/d labels, can swap left for right. Source: G. Sassi, "Some notes on shadow and blockage effects", Solar Energy 31(3), 331–333, 1983. Equation numbers follow the original note.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const D2R=Math.PI/180,W=12,H=9,Z0=5,TH=100,CAND=36;
+const st={tab:'pair',sel:-1,camA:245,camE:34,field:null,fieldKey:''};
+const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mlen=[31,28,31,30,31,30,31,31,30,31,30,31];
+const dateOf=d=>{let m=0;while(d>mlen[m]){d-=mlen[m];m++}return d+' '+months[m]};
+const P=()=>({lat:+$('lat').value,day:+$('day').value,hour:+$('hour').value,n:+$('n').value,mode:$('mode').value,dist:+$('dist').value,nb:+$('nb').value,dz:+$('dz').value,tb:+$('tb').value,rows:+$('rows').value,spc:+$('spc').value,col:$('col').value,kn:+$('kn').value,d2:+$('d2').value,b2:+$('b2').value});
+function sunVec(lat,day,hour){const d=23.45*D2R*Math.sin(2*Math.PI*(284+day)/365),w=15*(hour-12)*D2R,f=lat*D2R;
+  return norm([-Math.cos(d)*Math.sin(w),Math.sin(d)*Math.cos(f)-Math.cos(d)*Math.sin(f)*Math.cos(w),Math.sin(d)*Math.sin(f)+Math.cos(d)*Math.cos(f)*Math.cos(w)])}
+function helio(p,S){const R=norm(sub([0,0,TH],p)),N=norm(add(S,R)),ex=norm([-N[1],N[0],0]),ey=cross(N,ex);
+  const c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>add(p,add(mul(ex,a*W/2),mul(ey,b*H/2))));return {p,R,N,ex,ey,c}}
+function proj(t,q,V){const nv=dot(t.N,V);if(nv<1e-9)return null;const d=sub(q,t.p),k=dot(t.N,d)/nv,C=sub(d,mul(V,k));return {x:dot(C,t.ex),y:dot(C,t.ey),k}}
+function pairProj(t,nb,V,kind,j,keepAll){const nv=dot(t.N,V);if(nv<1e-9)return null;const d=sub(nb.p,t.p),k=dot(t.N,d)/nv,C=sub(d,mul(V,k));
+  const xe=dot(C,t.ex),ye=dot(C,t.ey),real=k>0;if(!real&&!keepAll)return null;
+  const quad=nb.c.map(q=>proj(t,q,V));const hit=real&&Math.abs(xe)<W&&Math.abs(ye)<H;
+  const type=xe<0?(ye>0?'a':'c'):(ye>0?'b':'d');
+  return {kind,j,xe,ye,quad,hit,real,d,C,V,nv,k,type,u:W-Math.abs(xe),v:H-Math.abs(ye),ang:Math.acos(Math.min(1,dot(t.N,nb.N)))/D2R}}
+function projsFor(t,nbs,mode,S,keepAll){const out=[];nbs.forEach((nb,j)=>{
+  if(mode!=='blk'){const a=pairProj(t,nb,S,'shd',j,keepAll);if(a)out.push(a)}
+  if(mode!=='shd'){const b=pairProj(t,nb,t.R,'blk',j,keepAll);if(b)out.push(b)}});return out}
+function sassi(pr,n){const s=W/n,Rb=new Array(n).fill(0),Rt=new Array(n).fill(0);let top=false;
+  for(const p of pr){if(!p.hit)continue;const x0=Math.max(-W/2,p.xe-W/2),x1=Math.min(W/2,p.xe+W/2),A=p.ye<=0?Rb:Rt;if(p.ye>0)top=true;
+    for(let i=0;i<n;i++){const xc=-W/2+(i+.5)*s;if(xc>x0&&xc<x1)A[i]=Math.max(A[i],p.v)}}
+  let sum=0,both=false;for(let i=0;i<n;i++){sum+=Rb[i]+Rt[i];if(Rb[i]>0&&Rt[i]>0)both=true}
+  return {f:Math.min(1,sum/(n*H)),Rb,Rt,top,both}}
+function pip(x,y,q){let ins=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)ins=!ins}return ins}
+function exact(pr,gx,gy){const qs=pr.filter(p=>p.real&&p.quad.every(c=>c&&c.k>0)).map(p=>p.quad);if(!qs.length)return 0;let c=0;
+  for(let i=0;i<gx;i++){const x=-W/2+(i+.5)*W/gx;for(let k=0;k<gy;k++){const y=-H/2+(k+.5)*H/gy;for(const q of qs){if(pip(x,y,q)){c++;break}}}}return c/(gx*gy)}
+const pct=v=>(v*100).toFixed(1)+'%';
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+
+/* ---------- pair scene ---------- */
+function pairScene(p,S){const T=[p.tb===0?0:80*Math.sin(p.tb*D2R),80*Math.cos(p.tb*D2R),Z0];
+  const Q=add(T,[p.dist*Math.sin(p.nb*D2R),p.dist*Math.cos(p.nb*D2R),p.dz]);const t=helio(T,S),nbs=[helio(Q,S)];
+  if(p.kn===2)nbs.push(helio(add(T,[p.d2*Math.sin(p.b2*D2R),p.d2*Math.cos(p.b2*D2R),0]),S));return {t,nbs}}
+function cam(){const a=st.camA*D2R,e=st.camE*D2R;return {r:[-Math.cos(a),Math.sin(a),0],u:[-Math.sin(e)*Math.sin(a),-Math.sin(e)*Math.cos(a),Math.cos(e)],v:[Math.cos(e)*Math.sin(a),Math.cos(e)*Math.cos(a),Math.sin(e)]}}
+function draw3d(p,S,sc,pr){const s=$('v3d'),Wd=s.clientWidth,Hd=s.clientHeight;if(!Wd)return;
+  if(S[2]<=0.02){s.innerHTML=`<text x="${Wd/2}" y="${Hd/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Sun is below the horizon</text>`;return}
+  const c=cam(),{t,nbs}=sc,all=[t,...nbs],mid=mul(all.reduce((a,m)=>add(a,m.p),[0,0,0]),1/all.length);mid[2]=3;
+  const raw=q=>[dot(sub(q,mid),c.r),-dot(sub(q,mid),c.u),dot(q,c.v)];
+  const L=11,rayEnds=nbs.map(nb=>add(nb.p,mul(S,L))),towEnd=add(t.p,mul(t.R,L));
+  const gs=Math.max(13,...all.map(m=>Math.hypot(m.p[0]-mid[0],m.p[1]-mid[1])+8)),gnd=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[mid[0]+a*gs,mid[1]+b*gs,0]);
+  const pts=[...all.flatMap(m=>m.c),...gnd,...rayEnds,towEnd].map(raw);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+  const k=Math.min((Wd-40)/(x1-x0),(Hd-40)/(y1-y0)),ox=Wd/2-k*(x0+x1)/2,oy=Hd/2-k*(y0+y1)/2;
+  const P2=q=>{const r=raw(q);return [ox+k*r[0],oy+k*r[1]]},poly=a=>a.map(q=>P2(q).map(v=>v.toFixed(1)).join(',')).join(' ');
+  const line=(a,b,st2)=>{const A=P2(a),B=P2(b);return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" ${st2}/>`};
+  const lab=(q,txt,dx=0,dy=0)=>{const A=P2(q);return `<text x="${A[0]+dx}" y="${A[1]+dy}" text-anchor="middle" font-size="13" fill="var(--ink)" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${txt}</text>`};
+  let h=`<polygon points="${poly(gnd)}" fill="var(--sand)" stroke="var(--line)"/>`;
+  for(let i=-2;i<=2;i++){h+=line([mid[0]+i*gs/2.5,mid[1]-gs,0],[mid[0]+i*gs/2.5,mid[1]+gs,0],'stroke="var(--line)"')}
+  all.forEach(m=>{h+=line([m.p[0],m.p[1],0],m.p,'stroke="var(--back)" stroke-width="3"')});
+  const tw=[t.p[0]+t.R[0]*6,t.p[1]+t.R[1]*6,0.1];h+=line([t.p[0],t.p[1],0.1],tw,'stroke="var(--ink)" stroke-width="1.5" marker-end="url(#ah)"');
+  const ms=[{m:t,l:'target'},...nbs.map((m,i)=>({m,l:nbs.length>1?'neighbour '+(i+1):'neighbour'}))].sort((a,b)=>dot(a.m.p,c.v)-dot(b.m.p,c.v));
+  const to3=(x,y)=>add(t.p,add(mul(t.ex,x),mul(t.ey,y)));
+  ms.forEach(({m,l})=>{const front=dot(m.N,c.v)>0;h+=`<polygon points="${poly(m.c)}" fill="${front?'var(--mir)':'var(--back)'}" fill-opacity="${front?.9:.8}" stroke="var(--ink)" stroke-width="1"/>`;
+    if(m===t)pr.forEach(q=>{if(!q.real)return;if(q.quad.every(cq=>cq&&cq.k>0))h+=`<polygon clip-path="url(#cpT)" points="${poly(q.quad.map(cq=>to3(cq.x,cq.y)))}" fill="var(--${q.kind})" fill-opacity=".6"/>`;
+      if(q.hit)h+=`<polygon points="${poly([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>to3(q.xe+a*W/2,q.ye+b*H/2)))}" fill="none" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="1.3"/>`});
+    h+=lab(add(m.p,mul(m.ey,H/2+1.6)),l)});
+  pr.forEach(q=>{if(!q.real)return;const nb=nbs[q.j],C3=to3(q.xe,q.ye);
+    if(q.kind==='shd'){h+=line(rayEnds[q.j],nb.p,'stroke="var(--sun)" stroke-width="2.2"');h+=line(nb.p,C3,'stroke="var(--sun)" stroke-width="2" stroke-dasharray="6 5"')}
+    else{h+=line(C3,nb.p,'stroke="var(--blk)" stroke-width="2" stroke-dasharray="6 5"');h+=line(nb.p,add(nb.p,mul(t.R,L*.7)),'stroke="var(--blk)" stroke-width="2"')}
+    const cp=P2(C3);h+=`<circle cx="${cp[0]}" cy="${cp[1]}" r="5" fill="var(--${q.kind})" stroke="var(--bg)" stroke-width="2"/>`});
+  nbs.forEach((nb,i)=>{const pp=P2(nb.p);h+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="4.5" fill="var(--ink)"/><text x="${pp[0]+8}" y="${pp[1]-6}" font-size="13" fill="var(--ink)" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">P${nbs.length>1?i+1:''}</text>`});
+  const op=P2(t.p);h+=`<circle cx="${op[0]}" cy="${op[1]}" r="4" fill="var(--ink)"/><text x="${op[0]+8}" y="${op[1]+14}" font-size="13" fill="var(--ink)" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">O</text>`;
+  const se=P2(rayEnds[0]);h+=`<circle cx="${se[0]}" cy="${se[1]}" r="9" fill="var(--sun)"/><text x="${se[0]+13}" y="${se[1]+4}" font-size="13" fill="var(--mut)">sun</text>`;
+  const tp=P2(tw);h+=`<text x="${tp[0]+6}" y="${tp[1]+14}" font-size="12" fill="var(--mut)">to tower</text>`;
+  s.innerHTML=`<defs><clipPath id="cpT"><polygon points="${poly(t.c)}"/></clipPath><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9" fill="none" stroke="var(--ink)" stroke-width="1.5"/></marker></defs>`+h}
+
+/* ---------- worked equations ---------- */
+const f3=x=>(Math.abs(x)<5e-4?0:x).toFixed(3),f2=x=>(Math.abs(x)<5e-3?0:x).toFixed(2),fv=a=>'('+a.map(f3).join(', ')+')',fv2=a=>'('+a.map(f2).join(', ')+')';
+function renderSteps(p,S,t,pr,res,ex,ctx){const box=$('steps');
+  if(S[2]<=0.02){box.innerHTML='<p class="note">The sun is below the horizon at this time, so there is nothing to project.</p>';return}
+  const dl=23.45*Math.sin(2*Math.PI*(284+p.day)/365),w=15*(p.hour-12),el=Math.asin(S[2])/D2R,phi=Math.hypot(t.N[0],t.N[1]);
+  const V=q=>q.kind==='shd'?'S':'R',nm=q=>`neighbour ${q.j+1}, ${q.kind==='shd'?'shading':'blocking'}`,cl=q=>q.kind==='shd'?'s':'r';
+  const step=(n,title,why,body)=>`<div class="wk"><div><h3>${n} · ${title}</h3><p>${why}</p></div><div>${body}</div></div>`;
+  let h='';
+  h+=step(1,'Where is the sun?','Everything starts from the sun vector S. It decides the shadows and, with R, how the mirror is tilted.',
+    `<div class="eq">δ = 23.45° · sin(360° · (284 + ${p.day}) / 365) = <b>${dl.toFixed(2)}°</b>   <span class="k">declination</span>
+ω = 15° · (${p.hour.toFixed(2)} − 12) = <b>${w.toFixed(2)}°</b>   <span class="k">hour angle</span>
+S = (−cos δ sin ω,  sin δ cos φ − cos δ sin φ cos ω,  sin δ sin φ + cos δ cos φ cos ω)
+  = <b>${fv(S)}</b>   <span class="k">φ = ${p.lat}°, elevation ${el.toFixed(1)}°</span></div>`);
+  h+=step(2,'How is the target tilted?','A heliostat bisects the sun and receiver directions. Its normal N defines the plane every shadow will land on.',
+    `<div class="eq">O = target pivot = ${fv2(t.p)} m,  receiver at (0, 0, ${TH}) m
+R = (receiver − O) / |receiver − O| = <b>${fv(t.R)}</b>
+N = (S + R) / |S + R| = <b>${fv(t.N)}</b>
+cos θ = N · S = <b>${f3(dot(t.N,S))}</b>   <span class="k">cosine efficiency, a by-product</span></div>`);
+  h+=step(3,'Give the mirror its own axes','Sassi measures C on the mirror itself: x along the horizontal edge, y up the slope. This is his equation 6 written as two vectors.',
+    `<div class="eq">φ = √(Nx² + Ny²) = <b>${f3(phi)}</b>
+e<sub>x</sub> = (−Ny, Nx, 0) / φ = <b>${fv(t.ex)}</b>   <span class="k">horizontal edge</span>
+e<sub>y</sub> = N × e<sub>x</sub> = <b>${fv(t.ey)}</b>   <span class="k">up the mirror</span>
+Lx = ${W} m,  Ly = ${H} m</div>`);
+  const show=ctx.field?pr.filter(q=>q.hit):pr,miss=pr.length-show.length;
+  const cards=show.map(q=>{const zp=q.C[2],z0=q.d[2];return `<div><h4 class="${cl(q)==='s'?'':''}">${nm(q)} · V = ${V(q)}</h4><div class="eq">P − O = d = <b>${fv2(q.d)}</b>
+Ω = N · ${V(q)} = <b>${f3(q.nv)}</b>   <span class="k">eq. 5</span>
+t = (N · d) / Ω = <b>${f2(q.k)}</b> m
+C = d − t·${V(q)} = <b>${fv2(q.C)}</b>   <span class="k">eq. 4</span>
+real if Z′ ≤ Z0:  ${f2(zp)} ≤ ${f2(z0)}  →  <span class="${q.real?'s':'r'}">${q.real?'yes':'no, it is behind'}</span>
+xe = C · e<sub>x</sub> = <b>${f2(q.xe)}</b>,  ye = C · e<sub>y</sub> = <b>${f2(q.ye)}</b>   <span class="k">eq. 6</span>
+|xe| &lt; Lx and |ye| &lt; Ly ?  ${f2(Math.abs(q.xe))} &lt; ${W}, ${f2(Math.abs(q.ye))} &lt; ${H}  →  <span class="${q.hit?'s':'k'}">${q.hit?'overlap':'no overlap'}</span>   <span class="k">eq. 7</span>${q.hit?`
+type ${q.type}  (xe ${q.xe<0?'<':'>'} 0, ye ${q.ye<0?'<':'>'} 0)   <span class="k">eq. 8</span>
+u = Lx − |xe| = <b>${f2(q.u)}</b> m,  v = Ly − |ye| = <b>${f2(q.v)}</b> m   <span class="k">eq. 9</span>`:''}</div></div>`}).join('');
+  h+=step(4,'Throw each neighbour\'s centre','One projection per neighbour and per light: S for shading, the target\'s R for blocking. Only a point travels, never a whole shape.'+(p.mode==='both'?' Because the mirror bisects S and R, N·S = N·R: Ω and t come out the same for both lights, and only the direction C slides along differs.':''),
+    (cards?`<div class="pj">${cards}</div>`:'<p class="note">No neighbour lies between this mirror and the sun or the tower right now.</p>')+(ctx.field&&miss?`<p class="note">${miss} more projections from the ${ctx.k} candidate neighbours land outside the mirror and are skipped.</p>`:''));
+  const hits=pr.filter(q=>q.hit),s2=W/p.n;let rows='',any=false;
+  const edge=(R,off,side)=>{for(let i=0;i<p.n;i++){const xc=-W/2+(i+.5)*s2,Fs=hits.map(q=>{const on=(q.ye<=0)===(side==='b'),x0=Math.max(-W/2,q.xe-W/2),x1=Math.min(W/2,q.xe+W/2);return on&&xc>x0&&xc<x1?q.v:0});
+      if(side==='t'&&R[i]===0&&!Fs.some(v=>v))continue;if(R[i]>0)any=true;const mx=Math.max(0,...Fs);
+      rows+=`<tr><td>${i+1+off}</td><td>${f2(xc)}</td>${Fs.map(v=>`<td class="${v>0&&v===mx?'mx':''}">${v?f2(v):'·'}</td>`).join('')}<td><b>${f2(R[i])}</b></td></tr>`}};
+  edge(res.Rb,0,'b');edge(res.Rt,p.n,'t');
+  const head=hits.map(q=>`<th>F(i,${q.j+1}${q.kind==='shd'?'s':'b'})</th>`).join('');
+  h+=step(5,'Comb the edges into strips','Each strip of width s = Lx/n takes F = v from every image covering it, then keeps only the largest: R(i) = max F(i,j). That is how overlapping shadows avoid being counted twice.',
+    hits.length?`<div class="eq">s = Lx / n = ${W} / ${p.n} = <b>${f2(s2)}</b> m   <span class="k">eq. 10, 11</span></div><div class="tbl"><table><thead><tr><th>strip i</th><th>x of centre</th>${head}<th>R(i)</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Highlighted cells are the ones the max keeps. Columns are labelled by neighbour and light: 1s means neighbour 1, shading.</p>`:'<p class="note">No image overlaps the mirror, so every R(i) = 0.</p>');
+  const sumR=res.Rb.reduce((a,b)=>a+b,0)+res.Rt.reduce((a,b)=>a+b,0),naive=Math.min(1,hits.reduce((a,q)=>a+q.u*q.v,0)/(W*H));
+  h+=step(6,'Turn strips into the factor','Add the strip heights and divide by the strip count times the mirror height. The result is the fraction of the mirror lost to shading and blocking.',
+    `<div class="eq">f<sub>sb</sub> = ΣR(i) / (n · Ly) = ${f2(sumR)} / (${p.n} · ${H}) = <b>${pct(res.f)}</b>   <span class="k">eq. 12</span>
+η<sub>sb</sub> = 1 − f<sub>sb</sub> = <b>${pct(1-res.f)}</b>   <span class="k">what the field model uses</span></div>
+<div class="eq"><span class="k">for comparison</span>
+adding rectangles, Σ u·v / (Lx·Ly) = <b>${pct(naive)}</b>   <span class="k">${hits.length>1&&naive-res.f>0.002?'counts overlaps twice':'same here: no overlaps between images'}</span>
+exact geometry (corners + grid) = <b>${pct(ex)}</b>   <span class="k">Sassi is ${res.f>=ex?'over':'under'} by ${Math.abs((res.f-ex)*100).toFixed(1)} pts</span></div>`);
+  box.innerHTML=h}
+
+/* ---------- mirror plane ---------- */
+function drawPlane(pr,res,n,label){const s=$('vplane'),Wd=s.clientWidth,Hd=s.clientHeight;if(!Wd)return;
+  if(!pr){s.innerHTML=`<text x="${Wd/2}" y="${Hd/2}" text-anchor="middle" fill="var(--mut)" font-size="15">${label}</text>`;return}
+  const ext=1.45,k=Math.min((Wd-30)/(W*ext*1.35),(Hd-30)/(H*ext*1.35)),cx=Wd/2,cy=Hd/2,X=x=>cx+k*x,Y=y=>cy-k*y;
+  const qp=q=>q.map(c=>X(c.x).toFixed(1)+','+Y(c.y).toFixed(1)).join(' ');
+  let h=`<defs><clipPath id="cpM"><rect x="${X(-W/2)}" y="${Y(H/2)}" width="${k*W}" height="${k*H}"/></clipPath></defs>`;
+  h+=`<rect x="${X(-W/2)}" y="${Y(H/2)}" width="${k*W}" height="${k*H}" fill="var(--mir)" fill-opacity=".16" stroke="var(--ink)" stroke-width="2"/>`;
+  pr.forEach(q=>{if(q.real&&Math.abs(q.xe)<W*1.5&&Math.abs(q.ye)<H*1.5&&q.quad.every(c=>c&&c.k>0)){h+=`<polygon points="${qp(q.quad)}" fill="var(--${q.kind})" fill-opacity=".12" stroke="var(--${q.kind})" stroke-opacity=".5"/>`;h+=`<polygon clip-path="url(#cpM)" points="${qp(q.quad)}" fill="var(--${q.kind})" fill-opacity=".42"/>`}});
+  const s2=W/n;for(let i=0;i<n;i++){const x=-W/2+i*s2;
+    if(res.Rb[i]>0)h+=`<rect x="${X(x)+1}" y="${Y(-H/2+res.Rb[i])}" width="${Math.max(1,k*s2-2)}" height="${k*res.Rb[i]}" fill="var(--sun)" fill-opacity=".55"/>`;
+    if(res.Rt[i]>0)h+=`<rect x="${X(x)+1}" y="${Y(H/2)}" width="${Math.max(1,k*s2-2)}" height="${k*res.Rt[i]}" fill="var(--sun)" fill-opacity=".55"/>`;
+    h+=`<line x1="${X(x)}" y1="${Y(-H/2)}" x2="${X(x)}" y2="${Y(-H/2)+6}" stroke="var(--ink)"/><line x1="${X(x)}" y1="${Y(H/2)}" x2="${X(x)}" y2="${Y(H/2)-6}" stroke="var(--ink)"/>`}
+  pr.forEach((q,i)=>{if(!q.hit)return;h+=`<rect x="${X(q.xe-W/2)}" y="${Y(q.ye+H/2)}" width="${k*W}" height="${k*H}" fill="none" stroke="var(--ink)" stroke-dasharray="6 5" stroke-width="1.4"/>`;
+    h+=`<circle cx="${X(q.xe)}" cy="${Y(q.ye)}" r="5" fill="var(--${q.kind})" stroke="var(--bg)" stroke-width="2"/><text x="${X(q.xe)+8}" y="${Y(q.ye)-7}" font-size="13" fill="var(--ink)" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">C${pr.length>2?q.j+1:''}</text>`});
+  h+=`<line x1="${X(-W/2)}" y1="${cy}" x2="${X(W/2)}" y2="${cy}" stroke="var(--ink)" stroke-opacity=".25"/><line x1="${cx}" y1="${Y(-H/2)}" x2="${cx}" y2="${Y(H/2)}" stroke="var(--ink)" stroke-opacity=".25"/>`;
+  h+=`<text x="${X(W/2)-4}" y="${cy-6}" text-anchor="end" font-size="12" fill="var(--mut)">x, horizontal edge</text><text x="${cx+6}" y="${Y(H/2)+16}" font-size="12" fill="var(--mut)">y</text>`;
+  h+=`<text x="${X(-W/2)}" y="${Y(-H/2)+22}" font-size="12" fill="var(--mut)">bottom edge: strips 1…n</text><text x="${X(-W/2)}" y="${Y(H/2)-10}" font-size="12" fill="var(--mut)">top edge: strips n+1…2n</text>`;
+  s.innerHTML=h}
+
+/* ---------- field ---------- */
+function makeField(p,S){const key=[p.rows,p.spc].join('|');let pos=st.field&&st.fieldKey===key?st.field.pos:null;
+  if(!pos){pos=[];const dr=13*p.spc,da=17*p.spc;for(let r=0;r<p.rows;r++){const R=45+r*dr,m=Math.floor(2*Math.PI*R/da),stp=2*Math.PI/m;for(let i=0;i<m;i++){const a=i*stp+(r%2)*stp/2;pos.push([R*Math.sin(a),R*Math.cos(a),Z0])}}
+    const nbr=pos.map((q,i)=>{const L=[];pos.forEach((o,j)=>{if(j!==i&&Math.hypot(o[0]-q[0],o[1]-q[1])<CAND)L.push(j)});return L});st.field={pos,nbr};st.fieldKey=key;if(st.sel>=pos.length)st.sel=-1}
+  const hs=st.field.pos.map(q=>helio(q,S));return hs}
+function fieldCalc(p,S){const hs=makeField(p,S),nbr=st.field.nbr,need=p.col!=='sassi';
+  return hs.map((t,i)=>{const pr=projsFor(t,nbr[i].map(j=>hs[j]),p.mode,S),r=sassi(pr,p.n);return {t,pr,fs:r.f,fe:need?exact(pr,16,12):null}})}
+function ramp(v,dark){const a=dark?[34,56,79]:[214,228,243],b=dark?[190,160,245]:[75,46,131],t=Math.max(0,Math.min(1,v));return `rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(',')})`}
+function div(v,dark){const t=Math.max(-1,Math.min(1,v/0.08)),z=dark?[40,46,58]:[238,238,238],pos=dark?[255,138,110]:[217,70,43],neg=dark?[110,200,190]:[31,128,120],e=t>0?pos:neg,a=Math.abs(t);return `rgb(${z.map((x,i)=>Math.round(x+(e[i]-x)*a)).join(',')})`}
+function drawField(p,S,F){const c=$('vfield'),r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;if(!r.width)return;c.width=r.width*dpr;c.height=r.height*dpr;
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,r.width,r.height);const dark=isDark(),ink=cssv('--ink')||'#111';
+  if(S[2]<=0.02){g.fillStyle=cssv('--mut');g.font='15px Inter';g.textAlign='center';g.fillText('Sun is below the horizon',r.width/2,r.height/2);return}
+  const Rm=45+(p.rows-1)*13*p.spc+12,k=Math.min(r.width,r.height)/2/Rm,cx=r.width/2,cy=r.height/2;st.fk={k,cx,cy};
+  F.forEach((h,i)=>{const v=p.col==='sassi'?h.fs:p.col==='exact'?h.fe:h.fs-h.fe;g.fillStyle=p.col==='err'?div(v,dark):ramp(v/0.4,dark);g.beginPath();
+    h.t.c.forEach((q,m)=>{const x=cx+k*q[0],y=cy-k*q[1];m?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fill();
+    if(st.sel>=0&&st.field.nbr[st.sel].includes(i)){g.strokeStyle=cssv('--sun');g.lineWidth=1.5;g.stroke()}});
+  if(st.sel>=0){const h=F[st.sel];g.beginPath();h.t.c.forEach((q,m)=>{const x=cx+k*q[0],y=cy-k*q[1];m?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.strokeStyle=ink;g.lineWidth=2.5;g.stroke()}
+  g.fillStyle=ink;g.beginPath();g.arc(cx,cy,5,0,7);g.fill();g.font='12px Inter';g.fillText('tower',cx+8,cy+4);
+  const sl=Math.hypot(S[0],S[1])||1,ux=S[0]/sl,uy=S[1]/sl,R0=Rm*k*.97;
+  g.fillStyle=cssv('--sun');g.beginPath();g.arc(cx+ux*R0,cy-uy*R0,8,0,7);g.fill();g.fillText('sun',cx+ux*R0+11,cy-uy*R0+4);
+  g.fillStyle=cssv('--mut');g.fillText('N',cx-4,14)}
+
+/* ---------- main ---------- */
+function flags(pr,res){const f=[];const maxAng=pr.reduce((m,q)=>q.hit?Math.max(m,q.ang):m,0);
+  f.push(`<span class="flag ${maxAng>1.5?'bad':'ok'}">largest normal difference among hits ${maxAng.toFixed(1)}°</span>`);
+  f.push(res.top?`<span class="flag bad">an image reaches the upper edge, which Sassi assumes never happens</span>`:`<span class="flag ok">all images stay on the lower edge</span>`);
+  if(res.both)f.push(`<span class="flag bad">some strips are hit from both edges: the max under-counts there</span>`);return f.join('')}
+function render(){const p=P(),S=sunVec(p.lat,p.day,p.hour);
+  $('dayV').textContent=dateOf(p.day);const hh=Math.floor(p.hour),mm=Math.round((p.hour-hh)*60);$('hourV').textContent=hh+':'+String(mm).padStart(2,'0');
+  $('nV').textContent=p.n;$('distV').textContent=p.dist+' m';$('nbV').textContent=p.nb+'°';$('dzV').textContent=(p.dz>0?'+':'')+p.dz+' m';$('tbV').textContent=p.tb+'°';$('d2V').textContent=p.d2+' m';$('b2V').textContent=p.b2+'°';document.querySelectorAll('.n2').forEach(e=>e.hidden=st.tab!=='pair'||p.kn!==2);$('rowsV').textContent=p.rows;$('spcV').textContent=p.spc.toFixed(2)+'×';
+  const el=Math.asin(S[2])/D2R,az=(Math.atan2(S[0],S[1])/D2R+360)%360;$('sunTxt').textContent=S[2]>0?`sun ${el.toFixed(0)}° high, azimuth ${az.toFixed(0)}°`:'night';
+  const set=(pr,res,ex,k)=>{if(!pr||S[2]<=0.02){['oS','oE','oD','oW'].forEach(i=>$(i).textContent='–');$('flags').innerHTML='';return}
+    $('oS').textContent=pct(res.f);$('oE').textContent=pct(ex);const d=(res.f-ex)*100;$('oD').textContent=(d>=0?'+':'')+d.toFixed(1)+' pts';
+    $('oW').textContent=`${k}×${p.mode==='both'?2:1}×${2*p.n}`;$('flags').innerHTML=flags(pr,res)+`<span class="flag ok">${pr.filter(q=>q.hit).length} of ${pr.length} projections overlap the mirror</span>`};
+  if(st.tab==='pair'){const sc=pairScene(p,S),pr=S[2]>0.02?projsFor(sc.t,sc.nbs,p.mode,S,true):[],res=sassi(pr,p.n),ex=exact(pr,60,45);
+    draw3d(p,S,sc,pr);renderSteps(p,S,sc.t,pr,res,ex,{field:false});drawPlane(S[2]>0.02?pr:null,res,p.n,'Sun is below the horizon');$('capR').textContent='';set(S[2]>0.02?pr:null,res,ex,p.kn)}
+  else{const F=fieldCalc(p,S);drawField(p,S,F);
+    if(st.sel<0){let b=0;F.forEach((h,i)=>{if(h.fs>F[b].fs)b=i});st.sel=b;drawField(p,S,F)}
+    const h=F[st.sel],res=sassi(h.pr,p.n),ex=exact(h.pr,60,45);
+    drawPlane(S[2]>0.02?h.pr:null,res,p.n,'Sun is below the horizon');
+    const mean=F.reduce((a,b)=>a+b.fs,0)/F.length;$('capR').textContent=`mirror ${st.sel+1} of ${F.length}`;
+    $('capL').innerHTML=`<b>Field from above</b> · click a mirror · field mean Sassi loss ${pct(mean)}`;
+    set(h.pr,res,ex,st.field.nbr[st.sel].length);renderSteps(p,S,h.t,h.pr,res,ex,{field:true,k:st.field.nbr[st.sel].length})}}
+
+/* ---------- events ---------- */
+['lat','day','hour','mode','n','dist','nb','dz','tb','rows','spc','col','kn','d2','b2'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='rows'||id==='spc')st.sel=-1;render()}));
+function tab(t){st.tab=t;$('tPair').setAttribute('aria-selected',t==='pair');$('tField').setAttribute('aria-selected',t==='field');
+  $('v3d').toggleAttribute('hidden',t!=='pair');$('vfield').toggleAttribute('hidden',t==='pair');document.querySelectorAll('.pair').forEach(e=>e.hidden=t!=='pair');document.querySelectorAll('.fld').forEach(e=>e.hidden=t==='pair');
+  $('legL').hidden=t!=='pair';if(t==='pair')$('capL').innerHTML='<b>3D view</b> · drag to orbit';
+  if(t==='field'&&$('hour').value==='9'&&$('day').value==='355'){$('hour').value='8.5'}render()}
+$('tPair').onclick=()=>tab('pair');$('tField').onclick=()=>tab('field');
+let drag=null;const v=$('v3d');v.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];v.setPointerCapture(e.pointerId)});
+v.addEventListener('pointermove',e=>{if(!drag)return;st.camA-=(e.clientX-drag[0])*.4;st.camE=Math.max(6,Math.min(85,st.camE+(e.clientY-drag[1])*.3));drag=[e.clientX,e.clientY];render()});
+v.addEventListener('pointerup',()=>drag=null);
+$('vfield').addEventListener('click',e=>{if(!st.field||!st.fk)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left-st.fk.cx)/st.fk.k,y=-(e.clientY-r.top-st.fk.cy)/st.fk.k;
+  let b=-1,bd=1e9;st.field.pos.forEach((q,i)=>{const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;b=i}});if(bd<12){st.sel=b;render()}});
+let timer=null;$('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play the day';return}
+  const h=$('hour');if(+h.value>=17.75)h.value=6;$('play').textContent='Pause';
+  timer=setInterval(()=>{h.value=Math.min(18,+h.value+0.25);render();if(+h.value>=18){clearInterval(timer);timer=null;$('play').textContent='Play the day'}},matchMedia('(prefers-reduced-motion: reduce)').matches?600:180)};
+const ro=new ResizeObserver(()=>render());ro.observe($('leftFig'));ro.observe($('vplane'));
+const mo=new MutationObserver(()=>render());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+render();
+}
+</script>
+</body>
+</html>

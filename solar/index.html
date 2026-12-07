@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="A learning map of solar energy: sun and resource, tracking and concentration, performance modelling with pvlib, device physics, systems, installation and solar technologies.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Energy Learning Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a transit authority's network map: clear, confident, instructional.
+   IDEA: solar energy as a metro network; six subject lines, stations are topics, resources are the timetable.
+   PICTURE: a six-line strip map; selecting a station lights its transfers to other lines.
+   COLOUR and TYPE: deep green ground for the first screen, white map panel, six line colours; Inter Tight + Inter.
+   LAYOUT: title and routes on top, the map, the station card, the resource library, coverage table. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1614);--ink:light-dark(#14211e,#e7efec);--mute:light-dark(#5a6a66,#9db0ab);--rule:light-dark(#dfe6e3,#263532);--panel:light-dark(#ffffff,#111d1b);--soft:light-dark(#f3f7f5,#15221f);--g:#00463c;--lime:#e6f5c8;--T:#6d4ac9;--R:#c98f00;--M:#0b9e8a;--D:#e05d1b;--S:#2a62c9;--A:#c2387a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+a{color:inherit;text-underline-offset:3px}button{font:inherit}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.9em}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+.tabs{position:relative;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+@media(min-width:900px){.tabs{position:sticky;top:0}}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+.tabs button{flex:none;min-height:52px;padding:10px 18px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);font:600 16px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs button:focus-visible{outline:3px solid #ffb703;outline-offset:-3px}
+:root[data-single] .tabs{display:none}
+:root[data-single] .tc .go,:root[data-single] .seebtn{display:none}
+
+.seebtn{min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:600}
+</style>
+<nav class="tabs" aria-label="Pages"><div class="wrap" role="tablist">
+<button role="tab" data-page="map" aria-selected="true">Learning map</button>
+<button role="tab" data-page="tech" aria-selected="false">Technologies</button>
+<button role="tab" data-page="inst" aria-selected="false">Installation</button>
+</div></nav>
+<div class="page" id="p-map">
+
+<style>
+.hero{background:var(--g);color:#fff;padding-bottom:0}
+.hero h1{font-size:clamp(32px,4.6vw,50px);max-width:22ch}
+.lede{max-width:70ch;color:var(--lime);margin:14px 0 20px;font-size:17px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}.legend i{width:26px;height:6px;border-radius:3px;display:inline-block}
+.paths{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.paths button{min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid #ffffff55;background:transparent;color:#fff;cursor:pointer}
+.paths button[aria-pressed=true]{background:#fff;color:var(--g);border-color:#fff;font-weight:600}
+.paths button:focus-visible,.stn:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.mapbox{background:var(--panel);border-radius:14px 14px 0 0;overflow-x:auto}
+.map{display:block;width:100%;min-width:1040px;height:auto}
+.map text{font:600 16px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.map .stage{font:500 13px Inter,sans-serif;fill:var(--mute);stroke:none}
+.map .lname{font:700 14px Inter,sans-serif;stroke:var(--panel);stroke-width:4px}
+.stn{cursor:pointer;outline:none;transition:opacity .25s}.stn.dim,.ln.dim{opacity:.13}
+.ln{transition:opacity .25s}.stn.sel .ring{stroke-width:6}.stn.con .ring{stroke-dasharray:4 3}
+.xfer{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:5 5;opacity:.55;pointer-events:none}
+.hint{font-size:14px;color:var(--lime);margin:-6px 0 14px}
+</style>
+<header class="band hero">
+ <div class="wrap">
+  <h1>A learning map of solar energy: six lines, from sunlight to data</h1>
+  <p class="lede">Solar energy is easiest to learn as a network, not a list. Each line follows one discipline in depth: the sun and its resource, tracking and concentration, performance modelling, device physics, systems, and data and analytics. At interchanges one discipline needs another: a tracker needs an accurate sun position, a yield model needs the module's I–V curve. Each station links to the open resources that teach it best: PVEducation for the physics, the PVPMC modelling guide with pvlib-python for computation, and NREL's data and tools for resources, simulation and concentrating solar.</p>
+  <div class="legend" id="legend"></div>
+  <div class="paths" role="group" aria-label="Learning routes" id="paths"></div>
+  <p class="hint" id="hint">Select a station to open its card. Dashed links show its connections to other lines.</p>
+  <div class="mapbox"><svg class="map" id="map" viewBox="0 0 1640 800" role="img" aria-label="Solar energy learning map drawn as a six-line metro network"></svg></div>
+ </div>
+</header>
+
+<style>
+.card{background:var(--soft);border-top:1px solid var(--rule)}
+.ch{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:6px}
+.ch h2{font-size:clamp(26px,3vw,34px)}.chip{display:inline-block;font-size:13px;font-weight:600;color:#fff;border-radius:12px;padding:2px 10px}
+.idea{font-size:17px;max-width:72ch;margin:8px 0 22px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.col{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+.col h3{font-size:16px;margin-bottom:8px}.col ul{margin:0;padding-left:18px}.col li{margin:4px 0}
+.tag{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--rule);border-radius:10px;padding:0 8px;margin-right:6px;color:var(--mute);white-space:nowrap}
+.conn{display:flex;flex-wrap:wrap;gap:8px}.conn button,.nav button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer;text-align:left}
+.conn button i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+.nav{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+</style>
+<section class="band card" id="station" aria-live="polite"><div class="wrap" id="sc"></div></section>
+
+<style>
+.lib h2{font-size:clamp(26px,3vw,36px);margin-bottom:8px}.lib>.wrap>p{max-width:72ch;margin:0 0 20px}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.res{border-top:4px solid var(--ink);padding:14px 0 0}.res h3{font-size:19px;margin-bottom:4px}.res .who{font-size:13px;color:var(--mute);margin:0 0 8px}
+.res p{margin:0 0 8px}.res ul{margin:0;padding-left:18px;font-size:15px}.res li{margin:3px 0}
+.note{font-size:14px;color:var(--mute);margin-top:22px;max-width:90ch}
+</style>
+<section class="band lib"><div class="wrap">
+ <h2>The resource library behind the map</h2>
+ <p>Three open knowledge bases carry most of the network. Each is strongest at one layer, so together they cover the whole map. International standards fill in the engineering practice.</p>
+ <div class="libgrid" id="lib"></div>
+ <p class="note">NREL was renamed the National Laboratory of the Rockies (NLR) on 1 December 2025. Its tools and reports (SAM, PVWatts, NSRDB, SolTrace, SolarPILOT, the cell-efficiency chart) keep their names, and older documents still carry the NREL name. Links point to the addresses verified when this map was made, so check them if a page has moved.</p>
+</div></section>
+
+<style>
+.cov h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:6px}.cov p{margin:0 0 16px;max-width:72ch}
+.cov table{width:100%;border-collapse:collapse;font-size:14.5px}.cov th,.cov td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+.cov th{font-size:13px;color:var(--mute);font-weight:600}.cov td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cov tr[data-go]{cursor:pointer}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.meter{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-left:6px}
+</style>
+<section class="band cov" style="background:var(--soft)"><div class="wrap">
+ <h2>Which resource teaches which line</h2>
+ <p>Counts are the number of stations on each line that link to that resource. PVEducation dominates device physics, pvlib and PVPMC carry modelling and analytics, and NREL leads on resource data, simulation and concentrating solar.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Line</th><th>Stations</th><th>PVEducation</th><th>PVPMC / pvlib</th><th>NREL / NLR</th><th>Standards</th></tr></thead><tbody id="covb"></tbody></table></div>
+</div></section>
+
+</div>
+<!--TECH-->
+<div class="page" id="p-tech" hidden>
+<style>
+.th{background:#0f2f52;color:#fff;padding-bottom:clamp(28px,4vw,56px)}
+.th h1{font-size:clamp(32px,4.6vw,50px);max-width:22ch}.th .lede{color:#d8e8ff}
+.tree{background:#ffffff10;border:1px solid #ffffff2a;border-radius:14px;padding:12px;margin-top:8px}
+.tree svg{display:block;width:100%;height:auto;min-width:0}
+.tree text{font:600 15px Inter,sans-serif;fill:#fff}.tree .sm{font:500 13px Inter,sans-serif;fill:#cfe0ff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.chips button{min-height:44px;padding:8px 16px;border-radius:22px;border:1.5px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.tc{background:var(--panel);border:1px solid var(--rule);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.tc .pic{background:var(--soft);color:var(--ink);padding:8px 12px 0}.tc .pic svg{display:block;width:100%;height:120px}
+.tc .body{padding:14px 18px 18px}.tc h3{font-size:20px;margin:6px 0 6px}
+.fam{display:inline-block;font-size:12px;font-weight:600;color:#fff;border-radius:10px;padding:1px 9px}
+.tc p{margin:0 0 10px;font-size:15px}.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:14px;margin:0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-variant-numeric:tabular-nums}
+.tc .go{margin-top:12px;font-size:14px}.tc .go button{min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--soft);color:var(--ink);cursor:pointer}
+.ttab table{width:100%;border-collapse:collapse;font-size:14.5px}.ttab th,.ttab td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.ttab th{font-size:13px;color:var(--mute);font-weight:600}.ttab td:first-child{font-weight:600;white-space:nowrap}
+.ttab h2,.tsec h2{font-size:clamp(24px,2.8vw,34px);margin-bottom:6px}.tsec>.wrap>p,.ttab p{margin:0 0 18px;max-width:72ch}
+</style>
+<header class="band th"><div class="wrap">
+ <h1>Solar technologies: three ways to use sunlight</h1>
+ <p class="lede">Sunlight can become electricity directly in a semiconductor (photovoltaics), become low-temperature heat in a collector (solar thermal), or be concentrated by mirrors into high-temperature heat that drives a turbine or engine (concentrating solar power). The choice decides which part of sunlight can be used: concentrators need direct beam and tracking, while flat collectors also use diffuse light. It also decides how energy is stored and what the system costs.</p>
+ <div class="tree"><svg viewBox="0 0 1000 230" role="img" aria-label="Family tree of solar technologies">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffd166"/></marker></defs>
+  <circle cx="70" cy="115" r="38" fill="#ffd166"/><text x="70" y="120" text-anchor="middle" style="fill:#0f2f52">Sunlight</text>
+  <g stroke="#ffd166" stroke-width="3" fill="none" marker-end="url(#ah)"><path d="M110 100C170 60 200 45 255 45"/><path d="M110 115H255"/><path d="M110 130C170 170 200 185 255 185"/></g>
+  <rect x="260" y="20" width="230" height="52" rx="10" fill="#ffffff18" stroke="#ffffff55"/><text x="275" y="44">Photovoltaics</text><text class="sm" x="275" y="62">light → electricity</text>
+  <rect x="260" y="90" width="230" height="52" rx="10" fill="#ffffff18" stroke="#ffffff55"/><text x="275" y="114">Solar thermal</text><text class="sm" x="275" y="132">light → heat (20–150 °C)</text>
+  <rect x="260" y="160" width="230" height="52" rx="10" fill="#ffffff18" stroke="#ffffff55"/><text x="275" y="184">Concentrating solar</text><text class="sm" x="275" y="202">light → heat (250–750 °C) → power</text>
+  <g class="sm"><text x="520" y="38">Flat-plate PV: silicon, thin film, tandem</text><text x="520" y="58">Bifacial, trackers, floating, agri-PV, BIPV · CPV</text>
+  <text x="520" y="110">Unglazed · flat-plate · evacuated tube · PVT</text><text x="520" y="130">Thermosiphon, pumped glycol, drainback systems</text>
+  <text x="520" y="180">Parabolic trough · linear Fresnel</text><text x="520" y="200">Power tower (heliostats) · dish-Stirling</text></g>
+ </svg></div>
+</div></header>
+<section class="band tsec"><div class="wrap">
+ <h2>Technology cards</h2>
+ <p>Each card has a schematic, how the technology works, and approximate typical figures. Real values vary with design, site and year, so treat the ranges as orientation, not specifications.</p>
+ <div class="chips" id="tfilt" role="group" aria-label="Filter technologies"></div>
+ <div class="tgrid" id="tgrid"></div>
+</div></section>
+<section class="band ttab" style="background:var(--soft)"><div class="wrap">
+ <h2>Side by side</h2>
+ <p>Concentration ratio is aperture area ÷ receiver area. "Global" light means direct + diffuse, "Direct" means beam only (DNI). Efficiencies are typical commercial values unless marked as records.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Technology</th><th>Light used</th><th>Concentration</th><th>Output</th><th>Tracking</th><th>Typical efficiency</th><th>Storage</th><th>Maturity</th></tr></thead><tbody id="tcmp"></tbody></table></div>
+</div></section>
+</div>
+
+<!--INSTALL-->
+<div class="page" id="p-inst" hidden>
+<style>
+.ih{background:#3b2a12;color:#fff;padding-bottom:clamp(28px,4vw,56px)}
+.ih h1{font-size:clamp(32px,4.6vw,50px);max-width:22ch}.ih .lede{color:#f6e3c4}
+.trk{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
+.trk button{min-height:44px;padding:8px 18px;border-radius:22px;border:1.5px solid #ffffff66;background:transparent;color:#fff;cursor:pointer}
+.trk button[aria-pressed=true]{background:#fff;color:#3b2a12;font-weight:600}
+.life{display:flex;gap:6px;align-items:stretch;overflow-x:auto;padding-bottom:4px}
+.life button{flex:var(--w) 1 0;min-width:120px;min-height:96px;text-align:left;border:0;border-radius:10px;padding:12px 14px;color:#2a1b06;cursor:pointer;background:var(--c)}
+.life button strong{display:block;font:700 26px "Inter Tight",sans-serif}.life button span{font-size:14px;font-weight:600}
+.dom{border-top:1px solid var(--rule)}.dom h2{font-size:clamp(24px,2.8vw,34px);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.dom h2 em{font-style:normal;font-size:16px;color:var(--mute);font-weight:600}
+.dom .why{max-width:72ch;margin:8px 0 18px}
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin:0 0 20px;padding:0;list-style:none;counter-reset:t}
+.tasks li{counter-increment:t;background:var(--soft);border-radius:8px;padding:9px 12px 9px 44px;position:relative;font-size:15px}
+.tasks li::before{content:counter(t);position:absolute;left:12px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/22px Inter,sans-serif;text-align:center}
+.tasks li small{display:block;color:var(--mute);font-size:12.5px}
+.icols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.icol{border:1px solid var(--rule);border-radius:10px;padding:14px 16px;background:var(--panel)}
+.icol h3{font-size:15px;margin-bottom:6px}.icol ul{margin:0;padding-left:18px;font-size:15px}.icol li{margin:3px 0}
+.icol.us{border-top:4px solid #2a62c9}.icol.de{border-top:4px solid #111;}.icol.k{border-top:4px solid #e09b2d}.icol.l{border-top:4px solid var(--M)}
+.cert h2{font-size:clamp(24px,2.8vw,34px);margin-bottom:6px}.cert>.wrap>p{max-width:72ch;margin:0 0 18px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.cbox{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:18px}.cbox h3{font-size:20px;margin-bottom:10px}
+.cbox dl{margin:0}.cbox dt{font-weight:600;margin-top:10px}.cbox dd{margin:2px 0 0;font-size:15px;color:var(--ink)}
+.isrc{font-size:14px;color:var(--mute);max-width:90ch}.isrc li{margin:4px 0}
+</style>
+<header class="band ih"><div class="wrap">
+ <h1>From site survey to service: installing solar systems</h1>
+ <p class="lede">The practice view follows a project in the order it happens: design, installation, commissioning, operation. The structure comes from NABCEP's job task analyses, the North American certification blueprints for PV installers and solar-heating installers, because they break the job into clear, teachable tasks. Each phase lists the US references and the German and European equivalents side by side.</p>
+ <div class="trk" role="group" aria-label="Installation track" id="trk"></div>
+ <div class="life" id="life"></div>
+</div></header>
+<div id="doms"></div>
+<section class="band cert" style="background:var(--soft)"><div class="wrap">
+ <h2>Credentials and rule books: United States and Germany</h2>
+ <p>The US relies on voluntary board certification on top of state licensing. Germany regulates the work itself: who may connect to the grid, which trade may do which part of the job, and which safety qualification covers which task. The engineering content of the phases above is the same in both countries.</p>
+ <div class="cgrid" id="cgrid"></div>
+</div></section>
+<section class="band"><div class="wrap"><ul class="isrc" id="isrc"></ul></div></section>
+</div>
+
+<script>
+{
+const ext=a=>`target="_blank" rel="noopener"`;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- schematics ---------- */
+const SUN='<g stroke="#e0a100" stroke-width="2"><circle cx="22" cy="20" r="10" fill="#ffd166" stroke="none"/></g>';
+const rays=(pts)=>pts.map(([x1,y1,x2,y2])=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e0a100" stroke-width="1.6" stroke-dasharray="4 3"/>`).join('');
+const ground='<line x1="0" y1="112" x2="300" y2="112" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/>';
+const panel=(fill,x=110,extra='')=>`<g transform="translate(${x} 58) rotate(-25)"><rect x="-55" y="-14" width="110" height="28" rx="2" fill="${fill}" stroke="currentColor" stroke-width="1.5"/>${[...Array(5)].map((_,i)=>`<line x1="${-55+22*(i+1)}" y1="-14" x2="${-55+22*(i+1)}" y2="14" stroke="#ffffff66"/>`).join('')}<line x1="-55" y1="0" x2="55" y2="0" stroke="#ffffff66"/></g><line x1="${x+20}" y1="72" x2="${x+20}" y2="112" stroke="currentColor" stroke-width="3"/>${extra}`;
+const PIC={
+ si:()=>SUN+rays([[34,26,100,48],[40,18,130,40]])+ground+panel('#1d3557'),
+ thin:()=>SUN+rays([[34,26,100,48]])+ground+panel('#3a3a3a'),
+ tandem:()=>SUN+rays([[34,26,100,48]])+ground+`<g transform="translate(150 60)"><rect x="-80" y="-30" width="160" height="16" fill="#8d5fd3"/><rect x="-80" y="-14" width="160" height="22" fill="#1d3557"/><rect x="-80" y="8" width="160" height="6" fill="#aaa"/><text x="90" y="-18" font-size="12" fill="currentColor">perovskite</text><text x="90" y="2" font-size="12" fill="currentColor">silicon</text></g>`,
+ bifacial:()=>SUN+rays([[34,26,100,48]])+ground+panel('#1d3557')+`<g stroke="#e0a100" stroke-width="1.6"><path d="M70 110L95 80" marker-end=""/><path d="M150 110L130 82"/></g><rect x="40" y="110" width="160" height="4" fill="#e9e3c9"/>`,
+ track:()=>SUN+ground+`<path d="M95 40A55 55 0 0 1 205 40" fill="none" stroke="currentColor" stroke-dasharray="4 4" stroke-opacity=".6"/><g transform="translate(150 60) rotate(-20)"><rect x="-60" y="-6" width="120" height="12" fill="#1d3557" stroke="currentColor"/></g><line x1="150" y1="62" x2="150" y2="112" stroke="currentColor" stroke-width="4"/><circle cx="150" cy="60" r="5" fill="currentColor"/>`,
+ float:()=>SUN+`<rect x="0" y="96" width="300" height="20" fill="#7fb3d5" opacity=".5"/>`+`<g transform="translate(150 80) rotate(-12)"><rect x="-70" y="-8" width="140" height="14" fill="#1d3557"/></g><rect x="70" y="88" width="160" height="10" rx="4" fill="#ddd" stroke="currentColor"/>`,
+ cpv:()=>SUN+ground+`<rect x="80" y="30" width="140" height="10" fill="#a9d6e5" stroke="currentColor"/>`+rays([[95,40,150,92],[205,40,150,92],[150,40,150,92]])+`<rect x="140" y="92" width="20" height="8" fill="#8d5fd3"/><line x1="150" y1="100" x2="150" y2="112" stroke="currentColor" stroke-width="3"/>`,
+ unglazed:()=>SUN+rays([[34,26,90,70]])+ground+`<g transform="translate(150 80) rotate(-15)">${[...Array(10)].map((_,i)=>`<rect x="${-80+i*16}" y="-16" width="10" height="32" rx="5" fill="#222"/>`).join('')}</g>`,
+ flat:()=>SUN+rays([[34,26,100,48]])+ground+`<g transform="translate(140 64) rotate(-25)"><rect x="-70" y="-16" width="140" height="32" fill="#5a3e1b" stroke="currentColor"/><rect x="-66" y="-12" width="132" height="6" fill="#a9d6e5" opacity=".8"/>${[...Array(6)].map((_,i)=>`<line x1="${-55+i*22}" y1="-4" x2="${-55+i*22}" y2="14" stroke="#e76f51" stroke-width="3"/>`).join('')}</g>`,
+ evac:()=>SUN+rays([[34,26,100,48]])+ground+`<g transform="translate(150 66) rotate(-25)"><rect x="-80" y="-24" width="160" height="8" fill="#888"/>${[...Array(8)].map((_,i)=>`<rect x="${-76+i*20}" y="-16" width="14" height="44" rx="7" fill="#a9d6e5" stroke="currentColor"/><rect x="${-71+i*20}" y="-12" width="4" height="38" fill="#222"/>`).join('')}</g>`,
+ pvt:()=>SUN+rays([[34,26,100,48]])+ground+`<g transform="translate(140 62) rotate(-25)"><rect x="-70" y="-14" width="140" height="18" fill="#1d3557" stroke="currentColor"/><rect x="-70" y="4" width="140" height="10" fill="#e76f51" opacity=".8"/></g>`,
+ sys:()=>SUN+ground+`<g transform="translate(70 60) rotate(-25)"><rect x="-45" y="-12" width="90" height="24" fill="#5a3e1b" stroke="currentColor"/></g><rect x="200" y="42" width="44" height="64" rx="10" fill="#cfd8dc" stroke="currentColor"/><path d="M110 50 C150 40 170 40 200 52" fill="none" stroke="#e76f51" stroke-width="3"/><path d="M200 96 C160 100 130 100 100 78" fill="none" stroke="#457b9d" stroke-width="3"/><circle cx="165" cy="97" r="7" fill="var(--panel)" stroke="currentColor"/>`,
+ trough:()=>SUN+rays([[60,10,110,80],[150,4,150,40],[240,10,190,80]])+ground+`<path d="M95 60 Q150 120 205 60" fill="none" stroke="#9aa5ad" stroke-width="7"/><circle cx="150" cy="58" r="6" fill="#e76f51" stroke="currentColor"/><line x1="150" y1="90" x2="150" y2="112" stroke="currentColor" stroke-width="3"/>`,
+ fresnel:()=>SUN+ground+`<rect x="138" y="22" width="24" height="12" fill="#e76f51" stroke="currentColor"/><line x1="150" y1="34" x2="150" y2="44" stroke="currentColor"/>`+[60,95,130,170,205,240].map(x=>`<g transform="translate(${x} 98) rotate(${(x-150)/8})"><rect x="-14" y="-2" width="28" height="4" fill="#9aa5ad"/></g>`).join('')+rays([[60,96,146,36],[240,96,154,36],[130,96,149,36]]),
+ tower:()=>SUN+ground+`<rect x="196" y="16" width="16" height="96" fill="#9aa5ad" stroke="currentColor"/><rect x="190" y="12" width="28" height="18" fill="#e76f51" stroke="currentColor"/>`+[40,80,120,160].map(x=>`<g transform="translate(${x} 100) rotate(-22)"><rect x="-13" y="-3" width="26" height="6" fill="#9aa5ad" stroke="currentColor" stroke-width=".8"/></g><line x1="${x}" y1="100" x2="${x}" y2="112" stroke="currentColor"/>`).join('')+rays([[40,98,192,26],[120,98,194,28]]),
+ dish:()=>SUN+ground+`<path d="M80 30 Q150 120 220 30" fill="none" stroke="#9aa5ad" stroke-width="7"/><rect x="138" y="18" width="24" height="16" fill="#e76f51" stroke="currentColor"/><line x1="150" y1="76" x2="150" y2="112" stroke="currentColor" stroke-width="4"/>`+rays([[95,40,148,34],[205,40,152,34]])
+};
+/* ---------- technologies ---------- */
+const FAM={pv:['Photovoltaics','#2a62c9'],th:['Solar thermal','#c0582b'],csp:['Concentrating solar','#6d4ac9']};
+const TECH=[
+{id:'si',f:'pv',n:'Crystalline silicon PV',how:'Silicon wafers absorb light; the p–n junction separates electrons and holes, giving direct current. Today\'s mainstream cells (PERC, TOPCon, heterojunction, back-contact) differ mainly in how they passivate surfaces and collect current.',kv:[['Module efficiency','≈ 21–24 %'],['Uses','global light'],['Temperature effect','≈ −0.3 to −0.4 %/°C']],light:'Global',conc:'1×',out:'Electricity (DC)',trk:'Optional',eff:'≈ 21–24 % (module)',sto:'Batteries',mat:'Mature, dominant',st:'tech2'},
+{id:'thin',f:'pv',n:'Thin-film PV',how:'Micrometre-thin layers (CdTe, CIGS) deposited on glass or foil. Less material, good behaviour in heat and diffuse light, lower efficiency than the best silicon.',kv:[['Module efficiency','≈ 17–20 %'],['Strength','hot climates, utility scale (CdTe)']],light:'Global',conc:'1×',out:'Electricity (DC)',trk:'Optional',eff:'≈ 17–20 % (module)',sto:'Batteries',mat:'Mature, niche',st:'tech2'},
+{id:'tandem',f:'pv',n:'Perovskite & tandem PV',how:'A perovskite top cell captures blue light at high voltage; the silicon bottom cell takes the red. Stacking beats the single-junction limit; long-term stability is the open question.',kv:[['Record cells','> 33 % (perovskite–silicon)'],['Single-junction limit','≈ 33 %']],light:'Global',conc:'1×',out:'Electricity (DC)',trk:'Optional',eff:'Records > 33 % (cells)',sto:'Batteries',mat:'Emerging',st:'eff'},
+{id:'bifacial',f:'pv',n:'Bifacial PV',how:'Glass on both sides lets the rear collect light reflected from the ground. Gains depend on albedo, height and row spacing; very common on single-axis trackers.',kv:[['Rear gain','a few % to ≈ 10 %+ (albedo-dependent)'],['Modelled with','view factors or ray tracing']],light:'Global + reflected',conc:'1×',out:'Electricity (DC)',trk:'Often single-axis',eff:'Front ≈ 21–24 % + rear gain',sto:'Batteries',mat:'Mature',st:'poa'},
+{id:'track',f:'pv',n:'Trackers (single & dual axis)',how:'Single-axis trackers rotate rows east–west during the day and backtrack at low sun to avoid row shading; dual-axis mounts point fully at the sun. Gains are largest where direct beam dominates.',kv:[['Single-axis','common in utility PV'],['Dual-axis','CPV, heliostats, research']],light:'Global (more beam captured)',conc:'1×',out:'Electricity (DC)',trk:'1- or 2-axis',eff:'Same modules, more kWh',sto:'Batteries',mat:'Mature (1-axis)',st:'sat'},
+{id:'float',f:'pv',n:'Floating, agri-PV & BIPV',how:'Deployment variants that share land or buildings: arrays on reservoirs (cooled by water), above crops or as fences (agrivoltaics), or built into façades and roofs (BIPV).',kv:[['Benefit','dual land use, cooling (floating)'],['Challenge','structure, cost, permitting']],light:'Global',conc:'1×',out:'Electricity (DC)',trk:'Mostly fixed',eff:'As module type',sto:'Batteries',mat:'Growing',st:'site'},
+{id:'cpv',f:'pv',n:'Concentrator PV (CPV)',how:'Lenses or mirrors focus light onto tiny high-efficiency multijunction cells. Very high efficiency, but only direct beam is used and precise two-axis tracking is required.',kv:[['Concentration','≈ 300–1000×'],['Cells','III–V multijunction']],light:'Direct only',conc:'≈ 300–1000×',out:'Electricity (DC)',trk:'2-axis, precise',eff:'≈ 30 %+ (module)',sto:'Batteries',mat:'Niche',st:'conc'},
+{id:'unglazed',f:'th',n:'Unglazed collectors',how:'Black polymer mats with water flowing through. No glass, no insulation: cheap and efficient close to air temperature, ideal for swimming pools.',kv:[['Output','≈ 20–40 °C'],['Typical use','pool heating']],light:'Global',conc:'1×',out:'Low-temp heat',trk:'None',eff:'High near ambient',sto:'Pool itself',mat:'Mature',st:'tech'},
+{id:'flat',f:'th',n:'Flat-plate collectors',how:'A dark absorber with fluid channels sits under glass in an insulated box. The workhorse for domestic hot water and heating support.',kv:[['Output','up to ≈ 80 °C'],['Typical use','hot water, space heating']],light:'Global',conc:'1×',out:'Heat',trk:'None',eff:'≈ 50–70 % at moderate ΔT',sto:'Water tank',mat:'Mature',st:'tech'},
+{id:'evac',f:'th',n:'Evacuated-tube collectors',how:'Each absorber sits inside a vacuum glass tube, which nearly removes convection losses. Better than flat plates at high temperature or in cold weather.',kv:[['Output','≈ 50–120 °C+'],['Typical use','hot water, process heat']],light:'Global',conc:'1× (some with reflectors)',out:'Heat',trk:'None',eff:'Higher at large ΔT',sto:'Water tank',mat:'Mature',st:'tech'},
+{id:'pvt',f:'th',n:'PV-thermal (PVT)',how:'A PV module with a heat exchanger on its back: electricity from the front, low-temperature heat from the back. Cooling the cells also raises their efficiency; often paired with heat pumps.',kv:[['Output','electricity + heat ≈ 20–50 °C']],light:'Global',conc:'1×',out:'Electricity + heat',trk:'None',eff:'PV % + thermal %',sto:'Tank / heat pump',mat:'Growing',st:'temp'},
+{id:'sys',f:'th',n:'Solar water-heating systems',how:'Thermosiphon systems circulate by buoyancy (tank above collector). Pumped closed loops use antifreeze and a heat exchanger. Drainback systems empty the collectors when the pump stops, protecting against freezing and overheating.',kv:[['Key risks','freezing, stagnation, scalding, Legionella'],['Controller','differential-temperature (ΔT) on/off']],light:'Global',conc:'1×',out:'Hot water',trk:'None',eff:'System solar fraction',sto:'Water tank',mat:'Mature',st:'tech'},
+{id:'trough',f:'csp',n:'Parabolic trough',how:'Long curved mirrors focus sunlight onto a receiver tube along their focal line. A heat-transfer fluid carries the heat to a steam turbine; molten-salt tanks store it for night-time power.',kv:[['Concentration','≈ 70–100×'],['Fluid temperature','≈ 390 °C (oil), higher with salt'],['Tracking','single-axis']],light:'Direct only',conc:'≈ 70–100×',out:'Heat → steam power',trk:'1-axis',eff:'≈ 14–16 % annual solar-to-electric',sto:'Molten salt',mat:'Most mature CSP',st:'conc'},
+{id:'fresnel',f:'csp',n:'Linear Fresnel',how:'Rows of nearly flat mirrors near the ground mimic a trough and focus onto a fixed receiver above. Cheaper, lighter structures; lower optical efficiency.',kv:[['Concentration','≈ 25–100×'],['Temperature','≈ 250–500 °C']],light:'Direct only',conc:'≈ 25–100×',out:'Heat / steam',trk:'1-axis mirrors',eff:'Lower than trough',sto:'Salt or steam',mat:'Commercial, few plants',st:'conc'},
+{id:'tower',f:'csp',n:'Power tower (heliostats)',how:'Thousands of two-axis heliostats reflect sunlight onto a receiver on top of a tower. High temperature means efficient cycles and cheap molten-salt storage; field layout and shading-and-blocking control the optics.',kv:[['Concentration','≈ 500–1000×'],['Salt temperature','≈ 565 °C'],['Heliostat aim','normal bisects sun and target']],light:'Direct only',conc:'≈ 500–1000×',out:'Heat → power',trk:'2-axis heliostats',eff:'≈ 15–20 % annual',sto:'Molten salt',mat:'Commercial',st:'helio'},
+{id:'dish',f:'csp',n:'Dish-Stirling',how:'A paraboloidal dish tracks the sun on two axes and focuses onto a Stirling engine at its focus. Highest solar-to-electric efficiency of any solar thermal system, but no cheap storage and few deployments.',kv:[['Concentration','≈ 1000–3000×'],['Peak efficiency','≈ 30 % (records)']],light:'Direct only',conc:'≈ 1000–3000×',out:'Electricity (engine)',trk:'2-axis',eff:'Up to ≈ 30 % peak',sto:'None practical',mat:'Demonstration',st:'conc'}
+];
+const tf=document.getElementById('tfilt'),tg=document.getElementById('tgrid');
+const FILT=[['all','All'],['pv','Photovoltaics'],['th','Solar thermal'],['csp','Concentrating solar'],['dir','Needs direct beam'],['trk','Needs tracking']];
+tf.innerHTML=FILT.map(([k,t],i)=>`<button data-f="${k}" aria-pressed="${i===0}">${t}</button>`).join('');
+function drawTech(f){tg.innerHTML=TECH.filter(t=>f==='all'||t.f===f||(f==='dir'&&t.light==='Direct only')||(f==='trk'&&/axis/.test(t.trk)&&!/Optional|Often/.test(t.trk))).map(t=>`<article class="tc" id="t-${t.id}"><div class="pic"><svg viewBox="0 0 300 120" aria-hidden="true">${PIC[t.id]()}</svg></div><div class="body"><span class="fam" style="background:${FAM[t.f][1]}">${FAM[t.f][0]}</span><h3>${esc(t.n)}</h3><p>${esc(t.how)}</p><dl class="kv">${t.kv.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><div class="go"><button data-map="${t.st}">On the learning map →</button></div></div></article>`).join('')}
+tf.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawTech(b.dataset.f)});
+tg.addEventListener('click',e=>{const b=e.target.closest('[data-map]');if(b&&window.goStation)window.goStation(b.dataset.map)});
+drawTech('all');
+document.getElementById('tcmp').innerHTML=TECH.map(t=>`<tr><td><span class="dot" style="background:${FAM[t.f][1]}"></span>${esc(t.n)}</td><td>${esc(t.light)}</td><td>${esc(t.conc)}</td><td>${esc(t.out)}</td><td>${esc(t.trk)}</td><td>${esc(t.eff)}</td><td>${esc(t.sto)}</td><td>${esc(t.mat)}</td></tr>`).join('');
+
+/* ---------- installation ---------- */
+const U={jta:'https://www.nabcep.org/wp-content/uploads/2018/12/NABCEP-PV-Installation-JTA-12-14-17.pdf',sg:'https://www.nabcep.org/wp-content/uploads/2019/05/NABCEP-2019-PV-Certification-Study-Guide.pdf',shjta:'https://www.nabcep.org/wp-content/uploads/2014/06/NABCEP-SH-JTA-6-9-14.pdf',shrg:'https://www.nabcep.org/resource/solar-heating-installer-resource-guide/',refs:'https://www.nabcep.org/certification/pv-installation-professional/',nav:'https://www.gesetze-im-internet.de/nav/__13.html',vv:'https://www.pv-magazine.de/2026/09/08/photovoltaik-vereinbarung-der-handwerksverbaende-und-berufsgenossenschaften-neu-gefasst-und-erweitert/',hwk:'https://www.berlin.de/solarcity/ausbildung-beruf/qualifizierung/handwerk-spezialisierung-und-weiterbildung/',pva:'https://www.nabcep.org/resource/pv-associate-jta/'};
+const TRACKS={
+pv:{n:'PV systems',pct:1,src:'NABCEP PV Installation Professional JTA (2017) · study guide v8 (2019)',d:[
+ {n:'System design',w:32,c:'#f2c14e',why:'Turn the client\'s needs and the site into a buildable, code-compliant design: mechanical, electrical, monitoring, documentation and permits.',t:['Review customer expectations','Review project criteria','Assess project site','Configure mechanical design','Configure electrical design','Configure monitoring, control & communications','Prepare project documentation','Secure permits & approvals','Adapt system design'],k:['Orientation, tilt and shading analysis; row spacing','Max string voltage at the coldest temperature (Voc × temperature factor × modules)','Circuit current = Isc × 1.25; conductors and fuses sized × 1.25 again','Voltage drop kept to a few percent; DC/AC ratio; inverter MPPT window','Structural loads: wind uplift, snow, attachment spacing','Point of grid connection; storage sizing; one-line diagram'],us:['NEC Articles 690, 705, 706, 691','ASCE 7 loads; fire-code setbacks','Local permitting authority and utility rules'],de:['DIN VDE 0100-712 (IEC 60364-7-712); IEC 62548 array design','VDE-AR-N 4105 grid connection; grid-operator application','Eurocode EN 1991 wind and snow loads','Registration in the Marktstammdatenregister'],l:[['PVIP job task analysis',U.jta],['PV certification study guide',U.sg]]},
+ {n:'Installation',w:38,c:'#f4a259',why:'The largest share of the job: safe work, then raceways, equipment, conductors, grounding, the interconnection point, monitoring, batteries, structures and modules.',t:['Develop safety plan','Safeguard against hazards','Install raceways','Install electrical equipment','Install DC conductors','Install AC conductors','Install grounding & bonding','Complete utility interconnection point','Install monitoring & communication hardware','Install battery equipment','Install ground-mounted structure','Install building-mounted system','Install PV modules'],k:['Modules are live in daylight: plan for DC hazards and arc flash','Fall protection, ladders and hoisting on roofs','Working clearance in front of equipment','Torque values, connector mating, cable management','Equipment grounding and bonding of frames and racking','Roof penetrations and flashing'],us:['OSHA 29 CFR 1926; NFPA 70E','NEC 110, 250, 300, 310 and 690'],de:['DGUV Vorschrift 3; EN 50110-1 (DIN VDE 0105-100)','Industry agreement on PV installation (ZVEH, ZVDH, ZVSHK and the BG accident insurers): who may do which DC work','EFKffT-PV / EuP-PV qualifications for defined PV tasks','DIN VDE 0100 series; VdS 3145 insurer guideline'],l:[['Verbändevereinbarung (pv magazine report)',U.vv]]},
+ {n:'Commissioning',w:17,c:'#84a59d',why:'Prove that the system is safe and performs as designed, document it, and hand it over to the owner.',t:['Review or develop commissioning protocol','Visual & mechanical inspection','Conduct mechanical tests','Conduct electrical tests','Verify system operation','Confirm project completion','Orient end user to system'],k:['Continuity of protective conductors, polarity','Open-circuit voltage within a few percent of the temperature-corrected value','Short-circuit currents of parallel strings agree','Insulation resistance; I–V curve tracing','Functional tests: anti-islanding, shutdown, monitoring'],us:['IEC 62446-1; ANSI/NETA ATS','Utility permission to operate'],de:['DIN EN 62446-1 (VDE 0126-23)','Commissioning by a firm in the grid operator\'s installer register (NAV §13)','Commissioning report to the grid operator (VDE-AR-N 4105 forms)'],l:[['NAV §13 (installer register)',U.nav]]},
+ {n:'Operations & maintenance',w:13,c:'#7ca3c4',why:'Keep the system producing: monitor, maintain on a schedule, and diagnose and repair faults.',t:['Verify system operation & performance','Perform preventive maintenance','Perform corrective maintenance'],k:['Energy ratio AC kWh ÷ (kWp × peak sun hours) ≈ 0.70–0.85','Soiling can cost 10–20 % or more','Lock-out / tag-out; IR thermography; I–V tracing','Inverter error codes and remote diagnostics'],us:['OSHA, NFPA 70E','Manufacturer maintenance schedules'],de:['IEC 61724-1 performance monitoring','Periodic inspections under DGUV Vorschrift 3','VdS 3145 insurer recommendations'],l:[['Study guide: O&M chapter',U.sg]]}
+]},
+sh:{n:'Solar heating',src:'NABCEP Solar Heating Installer JTA (2014)',d:[
+ {n:'Prepare for project',w:14,c:'#f2c14e',why:'Read the approved design, gather materials, tools and protective equipment before going on site.',t:['Review the construction plans <small>Critical</small>','Assemble materials <small>Critical</small>','Assemble & inspect safety equipment <small>Very important</small>','Assemble tools <small>Important</small>'],k:['System type: thermosiphon, pumped closed-loop (antifreeze), drainback or pool','Collector certification and ratings','Pipe, insulation and fluid compatibility'],us:['Approved design package and manufacturer manuals','SRCC OG-100 / OG-300 ratings'],de:['Solar Keymark (EN ISO 9806 collector testing)','EN 12976 / EN 12977 system standards'],l:[['Solar heating installer JTA',U.shjta]]},
+ {n:'Evaluate the site',w:14,c:'#f4a259',why:'Check the design against the real building: roof, shading, structure, pipe routes and mechanical room.',t:['Compare design to site <small>Critical</small>','Inspect & document existing conditions <small>Very important</small>','Ensure safety compliance <small>Very important</small>','Ensure code compliance <small>Important</small>'],k:['Shading, orientation and roof condition','Structural support and penetrations','Space and access for tank, pump station, expansion vessel'],us:['OSHA 1926; plumbing and mechanical codes (UPC/IPC)','IAPMO Uniform Solar Energy & Hydronics Code'],de:['Building regulations of the federal state','Drinking-water regulations (Trinkwasserverordnung) for potable systems'],l:[]},
+ {n:'Plan installation',w:12,c:'#e9c46a',why:'Lay out collectors, the solar loop and the mechanical room before cutting anything.',t:['Lay out collector installation <small>Critical</small>','Plan solar loop piping <small>Critical</small>','Plan mechanical room / area <small>Critical</small>'],k:['Drainback: continuous slope so collectors drain','Short, well-insulated loop runs','Expansion vessel sized for stagnation'],us:['Manufacturer installation manuals'],de:['VDI 6002 (solar heating of drinking water)','DGS guide on solar thermal systems'],l:[]},
+ {n:'Install system',w:34,c:'#84a59d',why:'Mount collectors, run and insulate the loop, install balance of system and controls, then pressure test and fill.',t:['Install solar collectors <small>Critical</small>','Install solar loop <small>Critical</small>','Install balance of system <small>Critical</small>','Wire the system <small>Critical</small>','Pressure test <small>Very important</small>','Fill the system <small>Very important</small>','Install insulation <small>Very important</small>','Implement site safety plan <small>Very important</small>'],k:['Pressure test the collector loop (isolate the expansion tank)','Flush and fill with the correct heat-transfer fluid','UV-resistant, high-temperature insulation outdoors','Sensors placed at collector outlet and tank bottom'],us:['Plumbing and electrical codes','OSHA fall protection'],de:['SHK trade work (Installateur und Heizungsbauer)','DGUV fall-protection rules; industry agreement on roof work'],l:[]},
+ {n:'Commission',w:14,c:'#7ca3c4',why:'Verify flow, temperatures and controller logic; walk the customer through the system; request inspection.',t:['Verify system operations <small>Critical</small>','Program the controllers <small>Very important</small>','Conduct customer walk-through <small>Very important</small>','Request final inspection <small>Important</small>'],k:['Differential controller: pump on at ΔT ≈ several K, off at a smaller ΔT','Freeze and over-temperature protection active','Anti-scald mixing valve on domestic hot water'],us:['Local inspection'],de:['Commissioning protocol; Legionella protection (temperatures per DVGW rules)'],l:[]},
+ {n:'Service & maintain',w:12,c:'#b5a3d6',why:'Scheduled maintenance, troubleshooting and repair over the system\'s life.',t:['Perform scheduled maintenance <small>Important</small>','Troubleshoot & repair <small>Important</small>','Ensure safety compliance <small>Important</small>'],k:['Check antifreeze concentration and pH','Inspect anodes, pressure, pump and sensors','Diagnose stagnation, air locks, failed sensors'],us:['Manufacturer schedules'],de:['Maintenance contracts per manufacturer and VDI 6002'],l:[['Solar heating installer resource guide',U.shrg]]}
+]}};
+const trk=document.getElementById('trk'),life=document.getElementById('life'),doms=document.getElementById('doms');
+trk.innerHTML=Object.entries(TRACKS).map(([k,t],i)=>`<button data-t="${k}" aria-pressed="${i===0}">${t.n}</button>`).join('');
+const li=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+function drawTrack(k){const T=TRACKS[k];
+ trk.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===k));
+ life.innerHTML=T.d.map((d,i)=>`<button style="--w:${T.pct?d.w:d.t.length};--c:${d.c}" data-d="${i}"><strong>${T.pct?d.w+'%':d.t.length+' tasks'}</strong><span>${esc(d.n)}</span></button>`).join('');
+ doms.innerHTML=T.d.map((d,i)=>`<section class="band dom" id="dom-${i}"><div class="wrap"><h2><span style="color:${d.c}">●</span>${i+1}. ${esc(d.n)} <em>${T.pct?d.w+'% of exam · ':''}${d.t.length} tasks · ${esc(T.src)}</em></h2><p class="why">${esc(d.why)}</p>
+ <ol class="tasks">${d.t.map(x=>`<li>${x}</li>`).join('')}</ol>
+ <div class="icols"><div class="icol k"><h3>Key checks & calculations</h3>${li(d.k)}</div><div class="icol us"><h3>United States references</h3>${li(d.us)}</div><div class="icol de"><h3>Germany / Europe equivalents</h3>${li(d.de)}</div>${d.l.length?`<div class="icol l"><h3>Read</h3><ul>${d.l.map(([t,u])=>`<li><a target="_blank" rel="noopener" href="${u}" ${ext()}>${esc(t)}</a></li>`).join('')}</ul></div>`:''}</div></div></section>`).join('')}
+trk.addEventListener('click',e=>{const b=e.target.closest('button');if(b)drawTrack(b.dataset.t)});
+life.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)document.getElementById('dom-'+b.dataset.d).scrollIntoView({behavior:'smooth'})});
+drawTrack('pv');
+document.getElementById('cgrid').innerHTML=[
+ {h:'United States: NABCEP',r:[['PV Installation Professional (PVIP)','Board certification for lead installers: 70-question, 4-hour exam; System design 32 %, Installation 38 %, Commissioning 17 %, O&M 13 %. Requires OSHA 10, 58 hours of advanced training and project experience.'],['PV Associate (PVA)','Entry-level credential; blueprint renewed for 2026.'],['Specialist and other credentials','PV Design, Installer, and Commissioning & Maintenance Specialists; Technical Sales; Energy Storage Installation Professional; O&M Associate Technician (2026).'],['Solar Heating Installer (SHI)','Installer of solar water and pool heating systems, following the six task areas shown above.'],['Licensing','State electrical and plumbing licences still apply; NABCEP is voluntary.']]},
+ {h:'Germany',r:[['Grid connection','Only firms listed in a grid operator\'s installer register may work on the customer installation (NAV §13). A master craftsman (Meister) in the electrical trade is the usual route.'],['Fachkraft für Solartechnik (HWK)','Cross-trade further-training exam at the chambers of crafts, open to masters and experienced journeymen. "Solarteur" itself is not a regulated occupation.'],['EFKffT-PV and EuP-PV','Electrical-safety qualifications (DGUV 303-001, at least 80 hours of basic training for EFKffT) for defined PV tasks under an electrician\'s responsibility.'],['Division of trades','Industry agreement between electrical, roofing, plumbing and metal trades with the accident insurers (BG BAU, BG ETEM), expanded in September 2026.'],['Solar heating','SHK trade (plumbing and heating, master-craft regulated); Solar Keymark products; VDI 6002.'],['Textbooks','DGS guides on photovoltaic and solar-thermal systems (also published in English).']]}
+].map(b=>`<div class="cbox"><h3>${b.h}</h3><dl>${b.r.map(([t,d])=>`<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></div>`).join('');
+document.getElementById('isrc').innerHTML=[['NABCEP PV Installation Professional job task analysis (2017)',U.jta],['NABCEP PV certification study guide v8 (2019)',U.sg],['NABCEP PVIP exam references',U.refs],['NABCEP Solar Heating Installer job task analysis (2014)',U.shjta],['NABCEP Solar Heating Installer resource guide',U.shrg],['NABCEP PV Associate JTA (2026)',U.pva],['Niederspannungsanschlussverordnung §13',U.nav],['Industry agreement on PV installation (pv magazine, Sept 2026)',U.vv],['Berlin SolarCity: Fachkraft für Solartechnik',U.hwk]].map(([t,u])=>`<li><a target="_blank" rel="noopener" href="${u}" ${ext()}>${esc(t)}</a></li>`).join('')+'<li>Standards are named by number; check current editions and national adoptions before applying them. Typical values are approximate.</li>';
+}
+</script>
+
+<script>
+{
+const LINES={T:{n:'Tracking & concentration',c:'var(--T)',y:78},R:{n:'Sun & resource',c:'var(--R)',y:198},M:{n:'Performance modelling',c:'var(--M)',y:318},D:{n:'Device physics',c:'var(--D)',y:438},S:{n:'Systems',c:'var(--S)',y:558},A:{n:'Data & analytics',c:'var(--A)',y:678}};
+const RES={
+pve:{n:'PVEducation',g:'pve',u:'https://www.pveducation.org/pvcdrom/welcome-to-pvcdrom'},
+pvpmc:{n:'PVPMC Modeling Guide',g:'pvpmc',u:'https://pvpmc.sandia.gov/modeling-guide/'},
+pvlib:{n:'pvlib-python docs',g:'pvpmc',u:'https://pvlib-python.readthedocs.io/en/stable/'},
+sat:{n:'pvlib single-axis tracking',g:'pvpmc',u:'https://pvlib-python.readthedocs.io/en/stable/reference/generated/pvlib.tracking.singleaxis.html'},
+tools:{n:'PVPMC tools (PVAnalytics, Wavelet Variability Model, tracker-fault algorithms)',g:'pvpmc',u:'https://pvpmc.sandia.gov/tools/'},
+rdt:{n:'PVPMC degradation methods (RdTools)',g:'pvpmc',u:'https://pvpmc.sandia.gov/tools/pv-degradation-methods/'},
+nsolar:{n:'NREL solar data & tools',g:'nrel',u:'https://nrel.gov/solar/data-tools'},
+npv:{n:'NREL PV data & tools (NSRDB, bifacial toolkit, soiling map)',g:'nrel',u:'https://www.nrel.gov/pv/data-tools'},
+eff:{n:'NREL Best Research-Cell Efficiency Chart',g:'nrel',u:'https://www.nrel.gov/pv/cell-efficiency.html'},
+ncsp:{n:'NREL CSP data & tools (SolTrace, SolarPILOT, SolarPACES database)',g:'nrel',u:'https://nrel.gov/csp/data-tools'},
+helio:{n:'HelioCon heliostat consortium',g:'nrel',u:'https://www.nrel.gov/csp/heliocon.html'},
+hroad:{n:'HelioCon roadmap (2022)',g:'nrel',u:'https://www.nrel.gov/docs/fy22osti/83041.pdf'},
+bt:{n:'Slope-aware backtracking (NREL report, 2020)',g:'nrel',u:'https://www.nrel.gov/docs/fy20osti/76626.pdf'},
+iec:{n:'IEC standards',g:'iec'}
+};
+
+/* station: id,n,line,c(column),idea,learn,key,tools,res:[[key,note]],conn,exp */
+const ST=[
+// Tracking & concentration
+{id:'tech',n:'Solar technologies|map',l:'T',c:1,idea:'The family tree of solar conversion. Light can become electricity directly (PV, CPV) or heat first (solar thermal, CSP). Each branch differs in which part of sunlight it can use (direct beam only, or diffuse light too), how it must track the sun, and how it stores energy.',learn:['Flat-plate PV, bifacial and agrivoltaics','Concentrator PV (CPV)','Solar thermal collectors (flat plate, evacuated tube)','CSP: parabolic trough, linear Fresnel, power tower, dish'],key:['Concentrators use only direct beam (DNI); flat plates also use diffuse light','CSP stores heat cheaply (molten salt); PV stores electricity (batteries)'],tools:['SAM models PV, CSP and solar thermal in one framework'],res:[['pve','Ch 1 Introduction'],['nsolar','PV and CSP tool catalogue'],['ncsp','SolarPACES database of CSP projects worldwide']],conn:['energy','orient','conc']},
+{id:'orient',n:'Fixed tilt &|orientation',l:'T',c:2,idea:'The simplest collector does not move. Its tilt and azimuth set how much of the year\'s irradiance it intercepts, and errors in either one cost energy.',learn:['Angle of incidence on a tilted plane','Optimum tilt vs latitude and climate','East–west and vertical (bifacial) layouts','Row spacing and ground coverage ratio (GCR)'],key:['cos θ = cos θz cos β + sin θz sin β cos(γs − γ)','GCR = collector width ÷ row pitch'],tools:['pvlib.irradiance.aoi','pvlib.irradiance.get_total_irradiance'],res:[['pve','2.4 Arbitrary orientation and tilt'],['pvpmc','Array orientation: fixed tilt, orientation errors']],conn:['sun','sat','poa']},
+{id:'sat',n:'Single-axis|& backtracking',l:'T',c:3,idea:'One rotation axis, usually north–south, follows the sun from east to west. Near sunrise and sunset, rows would shade each other, so trackers back off ("backtracking"). On sloped ground the backtracking geometry needs the terrain slope.',learn:['True tracking vs backtracking','Projected solar zenith angle','Cross-axis slope and terrain-aware backtracking','Stow strategies for wind and snow'],key:['Ideal rotation follows the projected solar zenith angle','Backtracking depends on GCR and cross-axis tilt','Energy gain over fixed tilt is largest at high-DNI sites'],tools:['pvlib.tracking.singleaxis','pvlib.tracking.calc_cross_axis_tilt','pvlib.bifacial.infinite_sheds'],res:[['sat','true-tracking, backtracking, sloped-terrain examples'],['bt','Anderson & Mikofski, slope-aware backtracking'],['pvpmc','Single-axis tracking'],['tools','Algorithms classifying single-axis tracker faults'],['iec','IEC 62817: design qualification of solar trackers']],conn:['spa','orient','poa','fault']},
+{id:'dat',n:'Two-axis tracking|& control',l:'T',c:4,idea:'Two axes (azimuth–elevation or tilt–roll) keep the aperture normal to the sun. Control is open loop (the controller calculates the sun\'s position), closed loop (a sensor finds the sun), or a hybrid of the two.',learn:['Azimuth–elevation vs polar (equatorial) mounts','Open-loop, closed-loop and hybrid control','Sun sensors, encoders, drive backlash','Calibration of mount offsets'],key:['Normal incidence: cos θ = 1 whenever the tracker is on target','Open-loop accuracy is limited by the sun-position algorithm and the mount model'],tools:['twoaxistracking (pvlib ecosystem): shading in two-axis tracker fields','pvlib.solarposition.get_solarposition'],res:[['pvpmc','Two-axis tracking'],['pvlib','solar position & tracking modules']],conn:['spa','terr']},
+{id:'terr',n:'Tracking accuracy|budget',l:'T',c:5,idea:'How accurate must tracking be? Flat-plate PV barely notices a few degrees; CPV and heliostats need milliradians. An error budget adds up the sun-position, mount, drive and structural errors and compares the total with the collector\'s acceptance angle.',learn:['Cosine loss vs pointing error','Acceptance angle of concentrators','Error sources: algorithm, clock, levelling, gravity sag, wind','Root-sum-square error budgets'],key:['5° error on flat PV: cos 5° ≈ 0.996','1 mrad ≈ 0.057°; heliostat slope and tracking errors are quoted in mrad'],tools:['Compare sun-position algorithms in pvlib (SPA, ephemeris) against each other'],res:[['pvpmc','Effect of array tilt and azimuth errors'],['helio','Metrology and standards for heliostats']],conn:['spa','conc','helio'],exp:[['Sun position methods compared','sun-position-compared']]},
+{id:'conc',n:'Concentrators|& line focus',l:'T',c:6,idea:'Mirrors or lenses gather sunlight onto a smaller receiver. The sun\'s finite size sets a hard upper limit on concentration, and every optical error spreads the image.',learn:['Concentration ratio and its thermodynamic limit','Line focus (trough, linear Fresnel) vs point focus (dish, tower, CPV)','Intercept factor, slope error, sunshape','Ray tracing'],key:['C_max ≈ 1/sin θs ≈ 215 (line focus), 1/sin² θs ≈ 46,000 (point focus), θs ≈ 0.267°','Optical efficiency = reflectivity × intercept × cosine × …'],tools:['SolTrace (Monte Carlo ray tracing)','SAM trough, Fresnel and dish models'],res:[['ncsp','SolTrace; trough and Fresnel tools'],['pve','4.2 Tandem cells, the basis of CPV']],conn:['tech','terr','helio']},
+{id:'helio',n:'Heliostats &|power towers',l:'T',c:7,idea:'Each heliostat is a two-axis tracking mirror whose normal bisects the sun vector and the vector to the receiver. Thousands of them point at one tower receiver, usually with molten-salt thermal storage behind it.',learn:['Heliostat kinematics: normal = bisector of sun and target vectors','Drives, canting, focusing, wind loads','Receivers and molten-salt storage','Heliostat cost drivers'],key:['n = (s + t) / |s + t|','Cosine efficiency = s · n'],tools:['SolarPILOT','SAM power-tower model'],res:[['helio','Research areas: manufacturing, metrology, controls, field deployment'],['hroad','Roadmap to advance heliostat technologies'],['ncsp','SolarPILOT and SolarPACES project data']],conn:['terr','conc','field']},
+{id:'field',n:'Heliostat field|design',l:'T',c:8,idea:'Field-level optics: cosine loss, shading and blocking between neighbours, atmospheric attenuation and spillage at the receiver. Layout and aim-point strategy trade these against land and cost.',learn:['Shading & blocking: centre-projection (Sassi), polygon clipping, global methods','Radial-staggered and biomimetic layouts','Attenuation and spillage','Aim-point strategies'],key:['η_field = η_cos × η_s&b × η_att × η_int × ρ','Shading and blocking are both projections onto a neighbouring mirror\'s plane'],tools:['SolarPILOT (layout and optimisation)','SolTrace (validation by ray tracing)'],res:[['ncsp','SolarPILOT, SolTrace'],['helio','Field deployment research area']],conn:['helio','csp'],exp:[['Sassi shading & blocking explainer','sassi']]},
+{id:'csp',n:'CSP plant &|thermal storage',l:'T',c:9,idea:'The power block and storage turn collected heat into dispatchable electricity. This is where CSP differs most from PV in value.',learn:['Rankine and supercritical CO₂ cycles','Two-tank molten-salt storage','Solar multiple and capacity factor','Hybrid PV + CSP plants'],key:['Solar multiple = field thermal output ÷ power-block thermal demand at design point'],tools:['SAM CSP models'],res:[['nsolar','SAM: techno-economic CSP and PV'],['ncsp','SolarPACES project database'],['iec','IEC TS 62862 series (CSP plants)']],conn:['field','tea']},
+// Sun & resource
+{id:'energy',n:'Energy &|units',l:'R',c:0,idea:'Power versus energy, the size of the solar resource, and the units used throughout the field. Getting kW, kWh and kWh/m²/day straight here makes every later station easier.',learn:['Power vs energy','Irradiance (W/m²) vs irradiation (kWh/m²)','Peak sun hours','The greenhouse effect and why solar matters'],key:['1 peak sun hour = 1 kWh/m²','Energy = power × time'],tools:['NumPy/pandas units discipline'],res:[['pve','Ch 1, appendix on units & constants']],conn:['light','tech']},
+{id:'light',n:'Light &|spectrum',l:'R',c:1,idea:'Sunlight is a stream of photons with a spectrum close to a ~5800 K blackbody. How many photons carry enough energy sets the ceiling for every converter.',learn:['Photon energy and flux','Spectral irradiance','Blackbody radiation','AM0 and AM1.5 spectra'],key:['E = hc/λ (1.24 eV·µm)','Solar constant ≈ 1361 W/m²'],tools:['pvlib.spectrum (standard spectra, spectral factors)'],res:[['pve','2.1–2.3 Basics of light, blackbody, solar radiation in space; appendix: standard spectra'],['pvpmc','Spectral content: AM1.5 standard spectrum']],conn:['sun','cell']},
+{id:'sun',n:'Sun|geometry',l:'R',c:2,idea:'Declination, solar time, the equation of time, hour angle, elevation, azimuth and air mass. This geometry links the sky to every collector, fixed or tracking.',learn:['Declination and the seasons','Solar time and the equation of time','Elevation, azimuth, zenith','Air mass'],key:['δ ranges over ±23.45° through the year','Equation of time: about −14 to +16 min','AM ≈ 1/cos θz (Kasten–Young for low sun)'],tools:['pvlib.solarposition.declination_spencer71','pvlib.solarposition.equation_of_time_spencer71','pvlib.atmosphere.get_relative_airmass'],res:[['pve','2.4 Motion of the sun, solar time, declination, elevation, azimuth, air mass'],['pvpmc','Sun position: basic models']],conn:['orient','spa','light'],exp:[['Sun angles explainer','sun-angles']]},
+{id:'spa',n:'High-accuracy|sun position',l:'R',c:3,idea:'From textbook formulas (errors near 1°) to the Solar Position Algorithm (about 0.0003°). Each correction has a physical source: planetary theory, nutation, aberration, parallax, refraction. Lighter algorithms trade accuracy for speed.',learn:['Julian day and ΔT','Heliocentric position (VSOP87), nutation, aberration','Topocentric parallax and refraction','Fast algorithms (Grena, PSA) and their validity windows'],key:['SPA uncertainty ±0.0003° (−2000 to 6000)','Refraction ≈ 0.57° at the horizon; depends on pressure and temperature'],tools:['pvlib.solarposition.spa_python','pvlib.solarposition.get_solarposition(method=…)','solposx (algorithm comparison)'],res:[['pvpmc','Solar Position Algorithm (SPA), Sandia ephemeris'],['pve','2.4 Sun\'s position to high accuracy'],['pvlib','solarposition module']],conn:['sun','sat','dat','terr'],exp:[['NREL SPA explained','nrel-spa'],['Grena 2012 explained','grena'],['PSA explained','psa'],['Methods compared','sun-position-compared']]},
+{id:'irr',n:'Irradiance|data',l:'R',c:4,idea:'How sunlight is measured (pyranometers, pyrheliometers, reference cells) and where data comes from: ground stations, typical meteorological years, satellite-derived series.',learn:['GHI, DNI, DHI and how they relate','Instruments and calibration','TMY files and their limits','Satellite irradiance databases'],key:['GHI = DNI · cos θz + DHI','Clearness index kt = GHI ÷ extraterrestrial horizontal irradiance'],tools:['pvlib.iotools (PVGIS, NSRDB, TMY readers)','pvlib.irradiance.get_extra_radiation'],res:[['pve','2.5 Measurement, TMY, satellite irradiance'],['npv','NSRDB: GHI, DNI, DHI and meteorology'],['pvpmc','Irradiance & insolation; weather data sources']],conn:['wx','trans']},
+{id:'trans',n:'Clear-sky &|transposition',l:'R',c:5,idea:'Models bridge the gaps in measurements. Clear-sky models give the cloudless ceiling (Linke turbidity enters here), decomposition splits GHI into beam and diffuse, and transposition moves everything onto a tilted plane.',learn:['Clear-sky models (Ineichen–Perez, Haurwitz)','Linke turbidity and aerosols','Decomposition (Erbs, DISC, DIRINT)','Transposition (isotropic, Hay–Davies, Perez)'],key:['Clear-sky DNI falls exponentially with air mass × turbidity','POA = beam + sky diffuse + ground-reflected'],tools:['pvlib.clearsky.lookup_linke_turbidity, Location.get_clearsky','pvlib.irradiance.erbs, disc, dirint','pvlib.irradiance.get_total_irradiance(model="perez")'],res:[['pvpmc','Clear-sky models; DNI decomposition (DISC, DIRINT)'],['pve','2.4 Radiation on a tilted surface']],conn:['irr','poa']},
+{id:'assess',n:'Resource|assessment',l:'R',c:7,idea:'Bankable yield needs more than one typical year: interannual variability, short-term fluctuations, spatial smoothing over a plant and the uncertainty behind P50 and P90 figures.',learn:['Interannual and short-term variability','Spatial smoothing across a plant','P50/P90 and uncertainty stacking','Site adaptation of satellite data'],key:['Uncertainties combine roughly as the root of the sum of squares','Larger plants smooth fast fluctuations'],tools:['Wavelet Variability Model (PVPMC)','pvlib.iotools for long-term series'],res:[['tools','Wavelet Variability Model'],['npv','NSRDB long-term series'],['pvpmc','Uncertainty quantification']],conn:['irr','fc','tea']},
+// Performance modelling
+{id:'py',n:'Python &|pvlib',l:'M',c:0,idea:'The working bench for computation: notebooks, NumPy and pandas, plotting, and pvlib-python, the open reference library for published PV models, originally from Sandia and now community-maintained.',learn:['Notebooks and reproducible analysis','Time series with pandas (time zones!)','pvlib structure: Location, PVSystem, ModelChain','Reading data with pvlib.iotools'],key:['pvlib collects peer-reviewed models with references in every docstring'],tools:['pvlib-python','pandas, NumPy, Matplotlib'],res:[['pvlib','user guide and gallery'],['tools','pvlib-python on the PVPMC tools page']],conn:['chain','energy']},
+{id:'chain',n:'The modelling|chain',l:'M',c:2,idea:'PV performance modelling is a pipeline: weather and design → plane-of-array irradiance → losses → cell temperature → module I–V → DC array → inverter → AC output. Each step has competing models and adds its own uncertainty.',learn:['The PVPMC steps and where each model sits','Point-value vs single-diode approaches','Model choice vs data availability','Validation and blind comparisons'],key:['Errors propagate: a 1% POA error becomes roughly a 1% energy error'],tools:['pvlib.modelchain.ModelChain','PVWatts and SAM as reference implementations'],res:[['pvpmc','Modelling guide overview'],['pvlib','ModelChain'],['nsolar','PVWatts, SAM']],conn:['py','wx','out']},
+{id:'wx',n:'Weather &|design inputs',l:'M',c:4,idea:'Collect everything the model needs: irradiance, air temperature, wind, pressure, albedo, plus the system design (orientation, modules, inverters). Quality checks come before any modelling.',learn:['Required vs optional inputs','Time stamps: interval start/end, time zones','Albedo and ground conditions','Component databases (CEC, Sandia)'],key:['Garbage in, garbage out: input QC usually matters more than model choice'],tools:['pvlib.iotools.get_pvgis_tmy and NSRDB readers','pvlib.pvsystem.retrieve_sam("CECMod")'],res:[['pvpmc','Weather observations: air temperature, wind, pressure'],['npv','NSRDB']],conn:['irr','chain','poa','qc']},
+{id:'poa',n:'Plane-of-array|irradiance',l:'M',c:5,idea:'Turn GHI/DNI/DHI into irradiance on the module plane, whether fixed or tracking: beam via the angle of incidence, sky diffuse via a transposition model, ground-reflected via albedo, plus rear-side light for bifacial modules.',learn:['POA beam, sky diffuse, ground reflected','Tracker orientation as an input','Bifacial rear irradiance (view factors, ray tracing)'],key:['E_beam = DNI · cos θ','Ground reflected ≈ GHI · albedo · (1 − cos β)/2'],tools:['pvlib.irradiance.get_total_irradiance','pvlib.bifacial.infinite_sheds','NREL bifacial toolkit (bifacial_radiance)'],res:[['pvpmc','Calculating POA irradiance'],['npv','PV bifacial irradiance & performance toolkit']],conn:['trans','orient','sat','loss']},
+{id:'loss',n:'Shading, soiling|& reflection',l:'M',c:6,idea:'Not all plane-of-array light reaches the cells: glass reflects more at steep angles, dust and snow block light, and nearby objects or neighbouring rows cast shade.',learn:['Incidence-angle modifiers (physical, ASHRAE, Martin–Ruiz)','Soiling models (Kimber, HSU)','Row-to-row and near shading','Snow losses'],key:['Reflection losses rise sharply beyond ~60° incidence','Soiling losses depend on rain, dust and tilt'],tools:['pvlib.iam.physical, ashrae, martin_ruiz','pvlib.soiling.hsu, kimber','pvlib.shading, pvlib.snow'],res:[['pvpmc','Incident-angle reflection; soiling losses'],['npv','PV module soiling map'],['pve','7.2 Shading, hot spots']],conn:['poa','temp','deg']},
+{id:'temp',n:'Cell|temperature',l:'M',c:7,idea:'Hotter cells make less power. Cell temperature depends on irradiance, ambient temperature, wind and how the module is mounted, and several empirical models capture this.',learn:['Steady-state models (Sandia, Faiman, PVsyst, NOCT)','Transient thermal behaviour','Mounting configuration effects'],key:['Faiman: T_m = T_a + E/(U0 + U1·v)','c-Si power drops roughly 0.3–0.4 % per °C'],tools:['pvlib.temperature.sapm_cell, faiman, pvsyst_cell, fuentes, noct_sam'],res:[['pvpmc','Module & cell temperature models'],['pve','7.3 Module temperature, NOCT']],conn:['loss','iv','mod']},
+{id:'iv',n:'Module I–V|& eff. irradiance',l:'M',c:8,idea:'The physics returns: the module\'s I–V curve under the actual light (spectrum and angle included) and temperature, using the single-diode model or point-value models such as PVWatts or the Sandia array model.',learn:['Effective irradiance and spectral mismatch','Single-diode models (De Soto, CEC, PVsyst)','Point-value models (SAPM, PVWatts, loss-factor)','Fitting parameters from data sheets or measurements'],key:['I = I_L − I₀[exp((V + IR_s)/nN_sV_th) − 1] − (V + IR_s)/R_sh','Five parameters: I_L, I₀, R_s, R_sh, n'],tools:['pvlib.pvsystem.calcparams_desoto / calcparams_cec, singlediode','pvlib.ivtools (parameter fitting)','pvlib.spectrum.spectral_factor_*'],res:[['pvpmc','Effective irradiance; single-diode and point-value models'],['pve','4.2–4.4 I–V curve, resistances, temperature']],conn:['temp','cell','char','dcac']},
+{id:'dcac',n:'DC array|→ AC output',l:'M',c:9,idea:'Modules become strings and arrays (mismatch and wiring losses). The inverter converts DC to AC, with efficiency curves and clipping when DC power exceeds its rating, and AC wiring delivers the result.',learn:['Mismatch and DC wiring losses','Inverter efficiency (Sandia, ADR, PVWatts models)','Clipping and DC/AC ratio','AC losses and availability'],key:['DC/AC ratios of about 1.1–1.4 are common; higher ratios clip more','η_inv varies with load and DC voltage'],tools:['pvlib.inverter.sandia, adr, pvwatts','pvlib.pvsystem.dc_ohmic_losses'],res:[['pvpmc','DC array IV; DC to AC conversion; AC system output'],['nsolar','SAM detailed PV model']],conn:['iv','inv','out']},
+// Device physics
+{id:'semi',n:'Semi-|conductors',l:'D',c:1,idea:'Why semiconductors convert light: band gaps, doping, how light generates carriers, how they recombine, and how they move by drift and diffusion.',learn:['Band gap and carrier concentration','Doping','Absorption coefficient and depth','Recombination, lifetime, diffusion length'],key:['Si band gap 1.12 eV','L = √(Dτ)'],tools:['Notebook: absorption depth vs wavelength'],res:[['pve','Ch 3.1–3.4 Basics, generation, recombination, transport']],conn:['light','junc']},
+{id:'junc',n:'p–n|junction',l:'D',c:2,idea:'The junction separates the charges that light creates. The diode equation is the backbone of every cell and module model downstream.',learn:['Junction formation and bias','Ideal diode derivation','Depletion and quasi-neutral regions'],key:['I = I₀[exp(qV/nkT) − 1]'],tools:['Notebook: diode curves vs temperature'],res:[['pve','Ch 3.5–3.6 P-n junctions and diode equations']],conn:['semi','cell']},
+{id:'cell',n:'Cell|operation',l:'D',c:3,idea:'The I–V curve and its four headline numbers (Isc, Voc, FF, η), plus the effects of parasitic resistance, temperature and light level.',learn:['Quantum efficiency and spectral response','Isc, Voc, FF, efficiency','Series and shunt resistance','Temperature and irradiance effects'],key:['FF = P_max ÷ (V_oc · I_sc)','Si V_oc falls ≈ 2 mV/°C per cell'],tools:['pvlib.pvsystem.singlediode for cell-level curves'],res:[['pve','Ch 4 Solar cell operation (live calculators)']],conn:['junc','eff','iv']},
+{id:'eff',n:'Efficiency limits|& records',l:'D',c:4,idea:'What limits efficiency in principle (detailed balance) and in practice (silicon\'s Auger limit), and how record cells across technologies have improved since 1976.',learn:['Detailed balance (Shockley–Queisser)','Practical silicon limit','Tandem and multijunction cells','Reading the record-efficiency chart'],key:['Single-junction limit ≈ 33% near 1.34 eV','Crystalline-Si practical limit ≈ 29%'],tools:['Record data table (downloadable) for a trend analysis notebook'],res:[['pve','4.2 Detailed balance, tandem cells; appendix: efficiency records'],['eff','Interactive chart and full data table']],conn:['cell','tech2']},
+{id:'tech2',n:'Cell & module|technologies',l:'D',c:5,idea:'Today\'s mainstream and emerging devices: PERC, TOPCon, heterojunction and back-contact silicon, thin films (CdTe, CIGS), perovskites and perovskite–silicon tandems, bifacial and half-cut modules.',learn:['Optical design: texturing, AR coatings, light trapping','Passivation and contact design','Thin-film and emerging PV','Bifacial and half-cut module formats'],key:['Finger spacing trades shading loss against resistive loss'],tools:['PC1D-style device simulation (introduced on PVEducation)'],res:[['pve','Ch 5 Design of silicon cells; Ch 9 Material properties'],['eff','Technology-specific record charts']],conn:['eff','mfg','poa']},
+{id:'mfg',n:'Manufacturing|& QC',l:'D',c:6,idea:'From polysilicon to module: ingots, wafers, diffusion, printing, firing, stringing and lamination, with flash testing and binning at the end of the line.',learn:['Cz, FZ and multicrystalline wafers','Screen-printed cell process flow','Module lamination and materials','Flash testing, binning, SPC'],key:['Cell-to-module (CTM) ratio tracks packaging gains and losses'],tools:['SPC and binning analyses on flash-test data'],res:[['pve','Ch 6 Manufacturing Si cells; 6.4 Production line; 7.1 Module materials'],['npv','PV ICE: circular-economy material flows']],conn:['tech2','mod','char']},
+{id:'mod',n:'Modules|& arrays',l:'D',c:7,idea:'Cells become modules and modules become arrays. Mismatch, partial shading, hot spots and bypass diodes explain most real-world surprises.',learn:['Module circuit design, packing density','Mismatch in series and parallel','Hot spots and bypass diodes','Module temperature and NOCT'],key:['One shaded cell limits its whole substring until the bypass diode conducts'],tools:['pvlib.singlediode with bypass-diode shading examples'],res:[['pve','Ch 7 Modules and arrays'],['pvpmc','DC array IV: mismatch losses']],conn:['mfg','temp','strings']},
+{id:'char',n:'Character-|isation',l:'D',c:8,idea:'How devices are measured: efficiency under standard conditions, dark I–V, Suns-Voc, quantum efficiency, lifetime and luminescence imaging. These are the same principles behind field I–V tracing.',learn:['Standard test conditions and solar simulators','Dark I–V and Suns-Voc','QE, reflectance, LBIC','Lifetime and electroluminescence'],key:['Suns-Voc gives the I–V curve without series-resistance effects'],tools:['pvlib.ivtools for fitting measured curves'],res:[['pve','Ch 8 Characterisation'],['eff','Certified-measurement conditions']],conn:['iv','mfg','build']},
+{id:'rel',n:'Reliability',l:'D',c:9,idea:'Why modules lose power over decades: light- and temperature-induced degradation, PID, delamination, corrosion, cracks, and the qualification tests designed to catch them.',learn:['Failure and degradation modes','Accelerated testing and qualification','Field degradation rates'],key:['Typical field degradation ≈ 0.5–0.8 % per year','Qualification ≠ lifetime prediction'],tools:['RdTools for field degradation rates'],res:[['pve','7.5 Degradation & failure modes'],['rdt','Degradation-rate methods'],['iec','IEC 61215 / 61730 module qualification and safety']],conn:['mod','deg']},
+// Systems
+{id:'safety',n:'Safety|first',l:'S',c:0,idea:'A PV array is a power source that cannot be switched off in daylight. Electrical, arc-flash and work-at-height hazards shape every later practical station.',learn:['DC hazards and arc faults','Lock-out / tag-out','Fall protection and roof work','Battery hazards'],key:['Modules are live whenever light reaches them'],tools:['Risk assessment templates'],res:[['iec','EN 50110-1 operation of electrical installations; IEC 60364-7-712']],conn:['site','build']},
+{id:'site',n:'Site assessment|& layout',l:'S',c:2,idea:'Read the site: resource, shading horizon, roof or land, structure, grid connection point, and the owner\'s load profile. Then lay out the array.',learn:['Horizon and near-shading surveys','Roof and land constraints','Load profiles and self-consumption','Layout and row spacing'],key:['Horizon profile + sun path = shading losses'],tools:['PVWatts for quick screening','pvlib with horizon profiles (PVGIS)'],res:[['nsolar','PVWatts calculator'],['pve','Introduction to PV systems']],conn:['sun','orient','struct']},
+{id:'struct',n:'Structures|& mounting',l:'S',c:3,idea:'Keep the array where it belongs: roof attachments, ground mounts, piles and tracker structures, designed for wind, snow and thermal movement.',learn:['Roof, ground and tracker structures','Wind and snow loads','Foundations and piles','Corrosion and thermal expansion'],key:['Wind uplift often governs attachment spacing'],tools:['Structural codes (Eurocode EN 1991 in Europe)'],res:[['iec','IEC 62817 trackers; EN 1991 actions on structures'],['pve','7.3 Thermal expansion']],conn:['site','sat']},
+{id:'strings',n:'String &|cable design',l:'S',c:5,idea:'Size strings so the coldest-morning voltage stays within limits and the hottest afternoon still sits inside the inverter\'s MPPT window. Size cables and keep voltage drop low.',learn:['Temperature-corrected Voc and Vmp','MPPT window and string length','Cable sizing and voltage drop','Module-level power electronics'],key:['V_max = N · V_oc,STC · [1 + β(T_min − 25 °C)]','Voltage drop typically kept to a few percent'],tools:['pvlib + module database for automated string sizing'],res:[['iec','IEC 62548 PV array design requirements'],['pvpmc','DC wiring losses']],conn:['mod','prot','inv']},
+{id:'prot',n:'Protection|& earthing',l:'S',c:6,idea:'Fuses, disconnectors, surge protection, earthing and insulation monitoring keep faults from becoming fires.',learn:['Overcurrent protection in strings','DC isolation and arc-fault detection','Earthing and bonding','Surge and lightning protection'],key:['String fuses become necessary when enough strings in parallel can backfeed a faulted one'],tools:['Protection coordination spreadsheets'],res:[['iec','IEC 60364-7-712; IEC 62548']],conn:['strings','inv']},
+{id:'inv',n:'Inverters &|grid connection',l:'S',c:7,idea:'Power electronics link the array to the grid: MPPT, conversion, anti-islanding, reactive power and the grid-code functions that let PV support the network.',learn:['MPPT algorithms','String, central and micro-inverters','Anti-islanding and grid codes','Reactive power and voltage support'],key:['P_ac = η · P_dc, capped at the inverter rating (clipping)'],tools:['pvlib.inverter models','Grid simulation for hosting capacity'],res:[['iec','IEC 62109 inverter safety; national grid codes (e.g. VDE-AR-N 4105)'],['pvpmc','Inverter models, clipping, advanced inverter features']],conn:['dcac','strings','stor']},
+{id:'stor',n:'Storage|& hybrids',l:'S',c:8,idea:'Batteries shift PV energy in time. Their chemistry, sizing, safety and control decide self-consumption, backup and grid services.',learn:['Battery chemistry basics','Capacity, efficiency, cycle life','Sizing for self-consumption or autonomy','Dispatch and hybrid control'],key:['Usable energy = capacity × depth of discharge × efficiency'],tools:['SAM battery models','Dispatch optimisation notebooks'],res:[['pve','Ch 10 Batteries'],['nsolar','SAM battery and hybrid models']],conn:['inv','csp','tea']},
+{id:'build',n:'Build, commission|& O&M',l:'S',c:9,idea:'Build it, prove it, keep it running. Commissioning checks insulation, polarity, Voc and Isc against expectations, then traces I–V curves. O&M adds inspections, cleaning and corrective repair.',learn:['Installation good practice','Commissioning tests and documentation','Preventive and corrective maintenance','Thermography and I–V tracing in the field'],key:['Measured Voc should match the temperature-corrected expectation within a few percent'],tools:['I–V curve analysis with pvlib.ivtools'],res:[['iec','IEC 62446-1 testing, documentation & maintenance'],['pve','7.6 Module measurement']],conn:['char','safety','metrics']},
+// Data & analytics
+{id:'metrics',n:'Performance|metrics',l:'A',c:4,idea:'How a running plant is judged: specific yield, performance ratio, temperature-corrected PR, availability, and the difference between expected and measured energy.',learn:['Yield and performance ratio','Temperature-corrected PR','Performance index (measured ÷ modelled)','Availability'],key:['PR = (E_ac ÷ P_STC) ÷ (H_poa ÷ 1000 W/m²)'],tools:['ModelChain for expected energy','pandas aggregation'],res:[['pvpmc','PV performance metrics'],['iec','IEC 61724-1 performance monitoring']],conn:['out','build','qc']},
+{id:'out',n:'Energy-yield|simulation',l:'A',c:5,idea:'Put the chain together for a full year or decades: compare designs, quantify losses and their uncertainty, and produce the expected-yield baseline that monitoring compares against.',learn:['Loss diagrams','Design comparison (fixed vs tracking, bifacial)','Uncertainty and P50/P90','Model validation against measurements'],key:['Annual yield = Σ hourly AC energy; losses stack multiplicatively'],tools:['pvlib ModelChain','SAM, PVWatts'],res:[['pvpmc','Uncertainty quantification; model validation'],['nsolar','SAM, PVWatts']],conn:['dcac','chain','metrics','tea']},
+{id:'qc',n:'Data quality|& filtering',l:'A',c:6,idea:'Real monitoring data has gaps, stuck sensors, clipping, shading, time-stamp shifts and snow. Automated quality control comes before any conclusion.',learn:['Range, gap and stale-value checks','Clear-sky period detection','Orientation and time-shift inference','Clipping and shading flags'],key:['Filter first, then normalise, then aggregate'],tools:['PVAnalytics (quality, features, system modules)','pvlib.clearsky.detect_clearsky'],res:[['tools','PVAnalytics'],['pvpmc','Datasets for practice']],conn:['wx','metrics','deg']},
+{id:'deg',n:'Degradation|& soiling rates',l:'A',c:7,idea:'Separate slow degradation from soiling, seasonality and sensor drift using normalised, filtered performance series.',learn:['Normalisation to expected energy','Year-on-year degradation','Soiling rate extraction','Uncertainty of degradation estimates'],key:['Year-on-year method: median of 365-day-apart ratios'],tools:['RdTools (YoY, soiling SRR)','PVAnalytics for pre-filtering'],res:[['rdt','RdTools and example notebooks'],['pve','7.5 Degradation modes']],conn:['qc','rel','loss']},
+{id:'fault',n:'Fault detection|& image AI',l:'A',c:8,idea:'Find what is broken: string outages, inverter faults, tracker faults, hot spots and cracked cells, from time series and from IR, EL and drone imagery.',learn:['Rule-based vs ML fault detection','Tracker fault classification','IR and EL image classification (CNNs)','Alarm design and false alarms'],key:['Compare each string or tracker against its peers and against the model'],tools:['PVPMC tracker-fault algorithms','PyTorch/TensorFlow for imaging'],res:[['tools','Algorithms classifying single-axis tracker faults'],['pve','8.6 Electroluminescence']],conn:['sat','deg','fc']},
+{id:'fc',n:'Forecasting|& ML',l:'A',c:9,idea:'Predict tomorrow\'s or the next hour\'s output from weather forecasts, sky images and history, and use ML as fast surrogates for slow physical models.',learn:['Persistence and clear-sky baselines','NWP-, satellite- and sky-image-based forecasts','Physics-informed and hybrid ML','Forecast skill metrics'],key:['Skill = 1 − RMSE_model ÷ RMSE_persistence'],tools:['pvlib for physical baselines','scikit-learn, gradient boosting, deep learning'],res:[['pvpmc','Variability and uncertainty'],['npv','NSRDB training data']],conn:['assess','fault','tea']},
+{id:'tea',n:'Techno-|economics',l:'A',c:3,idea:'Turn energy into value: capital and operating costs, LCOE, revenue, storage value and policy, and compare PV, tracking PV and CSP on equal terms.',learn:['LCOE and its drivers','Capacity factor','Cost benchmarks','Storage and dispatch value'],key:['LCOE = Σ discounted costs ÷ Σ discounted energy'],tools:['SAM financial models','pandas cash-flow notebooks'],res:[['nsolar','SAM, Annual Technology Baseline'],['hroad','Heliostat cost targets']],conn:['out','csp','stor','assess']}
+];
+const by=Object.fromEntries(ST.map(s=>[s.id,s]));
+const SEE={tech:'tech',conc:'tech',helio:'tech',field:'tech',csp:'tech',tech2:'tech',sat:'tech',dat:'tech',safety:'inst',site:'inst',struct:'inst',strings:'inst',prot:'inst',inv:'inst',stor:'inst',build:'inst'};
+const ROUTES=[['all','Whole network',null],
+['phys','Physics & devices',['energy','light','sun','semi','junc','cell','eff','tech2','mfg','mod','char','rel']],
+['model','Performance modeller',['energy','py','light','sun','spa','irr','trans','chain','wx','poa','loss','temp','iv','dcac','out','metrics']],
+['csp','Tracking & CSP engineer',['tech','sun','spa','orient','sat','dat','terr','conc','helio','field','csp','tea']],
+['sys','PV system designer',['safety','energy','sun','site','orient','struct','mod','strings','prot','inv','stor','build','out']],
+['data','Data & AI analyst',['py','irr','wx','chain','metrics','qc','deg','fault','fc','assess','tea']]];
+const X=c=>90+c*162;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nm=s=>s.n.replace(/-\|/g,'').replace(/\|/g,' ');
+document.getElementById('legend').innerHTML=Object.values(LINES).map(l=>`<span><i style="background:${l.c}"></i>${l.n}</span>`).join('');
+document.getElementById('paths').innerHTML=ROUTES.map(([k,t],i)=>`<button data-p="${k}" aria-pressed="${i===0}">${t}</button>`).join('');
+const map=document.getElementById('map');
+let svg='';
+[[0.5,'Foundations'],[2.5,'Sun, light & conversion'],[5.5,'Collect, model & design'],[8.5,'Plants, operation & data']].forEach(([c,t])=>svg+=`<text class="stage" x="${X(c)}" y="790" text-anchor="middle">${t}</text>`);
+[1.5,4.5,7.5].forEach(c=>svg+=`<line x1="${X(c)+0}" x2="${X(c)}" y1="30" y2="770" stroke="var(--rule)" stroke-width="1"/>`);
+for(const [k,L] of Object.entries(LINES)){const ss=ST.filter(s=>s.l===k).sort((a,b)=>a.c-b.c);
+ svg+=`<g class="ln" data-l="${k}"><line x1="${X(ss[0].c)}" x2="${X(ss.at(-1).c)}" y1="${L.y}" y2="${L.y}" stroke="${L.c}" stroke-width="9" stroke-linecap="round"/><text class="lname" x="${X(ss[0].c)+20}" y="${L.y-14}" fill="${L.c}">${esc(L.n)}</text></g>`}
+svg+='<g id="xf"></g>';
+for(const s of ST){const L=LINES[s.l],x=X(s.c),y=L.y,lines=s.n.split('|');
+ const multi=s.conn.some(id=>by[id]&&by[id].l!==s.l);
+ const mark=multi?`<rect class="ring" x="${x-12}" y="${y-12}" width="24" height="24" rx="12" fill="var(--panel)" stroke="var(--ink)" stroke-width="4"/>`:`<circle class="ring" cx="${x}" cy="${y}" r="9" fill="var(--panel)" stroke="${L.c}" stroke-width="4.5"/>`;
+ const txt=lines.map((w,i)=>`<tspan x="${x}" y="${y+36+i*19}">${esc(w)}</tspan>`).join('');
+ svg+=`<g class="stn" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(nm(s))}"><circle cx="${x}" cy="${y}" r="26" fill="transparent"/>${mark}<text text-anchor="middle">${txt}</text></g>`}
+map.innerHTML=svg;
+const xf=document.getElementById('xf');
+function drawX(id){const s=by[id],x1=X(s.c),y1=LINES[s.l].y;
+ xf.innerHTML=s.conn.filter(c=>by[c]).map(c=>{const t=by[c],x2=X(t.c),y2=LINES[t.l].y;
+  if(y1===y2){const h=Math.min(60,Math.abs(x2-x1)/4);return`<path class="xfer" d="M${x1} ${y1-12}C${x1} ${y1-12-h} ${x2} ${y2-12-h} ${x2} ${y2-12}"/>`}
+  const my=(y1+y2)/2;return`<path class="xfer" d="M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}"/>`}).join('');
+ document.querySelectorAll('.stn').forEach(g=>{g.classList.toggle('sel',g.dataset.id===id);g.classList.toggle('con',s.conn.includes(g.dataset.id))})}
+
+const sc=document.getElementById('sc');let cur='sun',route=null;
+const list=a=>`<ul>${a.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`;
+function show(id,scroll){cur=id;const s=by[id],L=LINES[s.l];drawX(id);
+ const order=route||ST.map(x=>x.id),k=order.indexOf(id);
+ const res=s.res.map(([r,note])=>{const R=RES[r];return`<li>${R.u?`<a target="_blank" rel="noopener" href="${R.u}">${esc(R.n)}</a>`:`<strong>${esc(R.n)}</strong>`}${note?` · ${esc(note)}`:''}</li>`}).join('');
+ const exp=(s.exp||[]).map(([t,u])=>`<li><a href="explainers/${u}.html">${esc(t)}</a></li>`).join('');
+ sc.innerHTML=`<div class="ch"><h2>${esc(nm(s))}</h2><span class="chip" style="background:${L.c}">${esc(L.n)} line</span></div>
+ <p class="idea">${esc(s.idea)}</p>
+ <div class="cols">
+  <div class="col"><h3>What to learn</h3>${list(s.learn)}</div>
+  <div class="col"><h3>Key relations & numbers</h3>${list(s.key)}</div>
+  <div class="col"><h3>Compute it</h3><ul>${s.tools.map(t=>`<li><code>${esc(t)}</code></li>`).join('')}</ul></div>
+  <div class="col"><h3>Read & explore</h3><ul>${res}</ul>${exp?`<h3 style="margin-top:12px">Interactive explainers</h3><ul>${exp}</ul>`:''}</div>
+ </div>
+ <h3 style="margin:22px 0 10px;font-size:16px">Connects to</h3>
+ <div class="conn">${s.conn.filter(c=>by[c]).map(c=>`<button data-go="${c}"><i style="background:${LINES[by[c].l].c}"></i>${esc(nm(by[c]))}</button>`).join('')}</div>
+ ${SEE[id]?`<div class="nav"><button class="seebtn" data-page-go="${SEE[id]}">${SEE[id]==='tech'?'Open the Technologies page →':'Open the Installation page →'}</button></div>`:''}<div class="nav">${k>0?`<button data-go="${order[k-1]}">← ${esc(nm(by[order[k-1]]))}</button>`:''}${k>=0&&k<order.length-1?`<button data-go="${order[k+1]}">Next on ${route?'route':'map'}: ${esc(nm(by[order[k+1]]))} →</button>`:''}</div>`;
+ if(scroll)document.getElementById('station').scrollIntoView({behavior:'smooth',block:'start'})}
+sc.addEventListener('click',e=>{const p=e.target.closest('[data-page-go]');if(p){window.goPage(p.dataset.pageGo);return}const b=e.target.closest('[data-go]');if(b)show(b.dataset.go,true)});
+window.goStation=id=>{window.goPage('map',true);show(id,true)};
+map.addEventListener('click',e=>{const g=e.target.closest('.stn');if(g)show(g.dataset.id,true)});
+map.addEventListener('keydown',e=>{const g=e.target.closest('.stn');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(g.dataset.id,true)}});
+function setRoute(k){const r=ROUTES.find(x=>x[0]===k);route=r[2];const set=route?new Set(route):null;
+ document.querySelectorAll('#paths button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===k));
+ document.querySelectorAll('.stn').forEach(g=>g.classList.toggle('dim',!!set&&!set.has(g.dataset.id)));
+ document.querySelectorAll('.ln').forEach(g=>g.classList.toggle('dim',!!set&&!ST.some(s=>s.l===g.dataset.l&&set.has(s.id))));
+ document.getElementById('hint').textContent=route?`Route: ${route.length} stations in suggested order. "Next on route" in the card walks through them.`:'Select a station to open its card. Dashed links show its connections to other lines.';
+ show(route?route[0]:cur,false)}
+document.getElementById('paths').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setRoute(b.dataset.p)});
+
+const LIB=[
+{t:'PVEducation (PVCDROM)',w:'C. Honsberg & S. Bowden, Arizona State University',c:'var(--D)',p:'An online textbook of photovoltaics with live calculators in the equations, interactive graphs and simulation pages. Readable start to finish as a course, or as a reference.',b:['Strongest on light, semiconductors, cell operation, cell design, manufacturing, modules, characterisation, batteries','Lighter on systems, tracking and concentrating solar'],u:RES.pve.u},
+{t:'PVPMC & pvlib-python',w:'PV Performance Modeling Collaborative, Sandia National Laboratories; pvlib community',c:'var(--M)',p:'The PVPMC modelling guide documents every step from weather to AC output with the published models for each. pvlib-python implements those models as open code, and PVAnalytics, RdTools and the tracker-fault algorithms extend them to monitoring data.',b:['Modelling guide: weather & design → DC module I–V → DC array → DC–AC → AC output','Tracking: single-axis with backtracking, two-axis, orientation errors','Datasets and blind modelling comparisons for validation'],u:RES.pvpmc.u,u2:RES.tools.u},
+{t:'NREL data & tools',w:'National Renewable Energy Laboratory, now the National Laboratory of the Rockies',c:'var(--R)',p:'Data, models and tools for PV and concentrating solar: the reference sun-position algorithm, the national solar radiation database, the techno-economic System Advisor Model, ray-tracing and heliostat-field design tools, and the record-efficiency chart.',b:['PV: PVWatts, SAM, NSRDB, bifacial toolkit, soiling map, cell-efficiency chart','CSP: SolTrace, SolarPILOT, SolarPACES project database, HelioCon heliostat consortium','Tracking: slope-aware backtracking (implemented in pvlib)'],u:RES.nsolar.u,u2:RES.ncsp.u},
+{t:'International standards',w:'IEC, CENELEC and national bodies',c:'var(--S)',p:'Design, safety, testing and monitoring rules that turn knowledge into practice. Check current editions and national adoptions before applying them.',b:['Modules: IEC 61215, IEC 61730 · Trackers: IEC 62817 · CSP: IEC TS 62862','Arrays and installation: IEC 62548, IEC 60364-7-712 · Inverters: IEC 62109','Commissioning: IEC 62446-1 · Monitoring: IEC 61724-1']}];
+document.getElementById('lib').innerHTML=LIB.map(r=>`<div class="res" style="border-color:${r.c}"><h3>${r.u?`<a target="_blank" rel="noopener" href="${r.u}">${esc(r.t)}</a>`:esc(r.t)}</h3><p class="who">${esc(r.w)}</p><p>${esc(r.p)}</p><ul>${r.b.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${r.u2?`<p style="margin-top:8px;font-size:14px"><a target="_blank" rel="noopener" href="${r.u2}">More tools →</a></p>`:''}</div>`).join('');
+
+const G=['pve','pvpmc','nrel','iec'];
+document.getElementById('covb').innerHTML=Object.entries(LINES).map(([k,L])=>{const ss=ST.filter(s=>s.l===k);
+ const cnt=G.map(g=>ss.filter(s=>s.res.some(([r])=>RES[r].g===g)).length);
+ return`<tr><td><span class="dot" style="background:${L.c}"></span>${esc(L.n)}</td><td class="n">${ss.length}</td>${cnt.map(n=>`<td class="n">${n}<span class="meter" style="width:${n/ss.length*60}px;background:${L.c}"></span></td>`).join('')}</tr>`}).join('');
+show('sun',false);
+}
+</script>
+<script>
+{
+const NAMES={map:'map',tech:'technologies',inst:'installation'},REV={map:'map',technologies:'tech',installation:'inst'};
+const root=document.documentElement,canHash=!/^about:/.test(location.href);
+function goPage(p,keep){if(!NAMES[p])p='map';
+ document.querySelectorAll('.page').forEach(d=>d.hidden=d.id!=='p-'+p);
+ document.querySelectorAll('.tabs [data-page]').forEach(b=>b.setAttribute('aria-selected',b.dataset.page===p));
+ if(canHash){try{history.replaceState(null,'','#'+NAMES[p])}catch(e){}}
+ if(!keep)window.scrollTo(0,0)}
+window.goPage=goPage;
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b)goPage(b.dataset.page)});
+const start=root.dataset.start||(canHash&&REV[location.hash.slice(1)])||'map';
+goPage(start,true);
+if(canHash)addEventListener('hashchange',()=>{const p=REV[location.hash.slice(1)];if(p)goPage(p,true)});
+}
+</script>
+</body>
+</html>

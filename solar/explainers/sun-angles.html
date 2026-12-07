@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sun Angles Explainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday-technical: a lecturer's explainer for students and reviewers, calm and exact
+   IDEA an orrery and a sky dome: the brass-and-glass model of sun, earth and sky, here live
+   PICTURE a 3D orbit with a lit globe and its sunlight beam, beside a close-up globe with tropics and polar circles
+   COLOUR white page; deep space panels; sun gold, earth blue, coral for elevation/declination, violet for azimuth
+   TYPE Sora display + Inter text
+   LAYOUT controls bar on top; each section = pictures first, then the equations with live numbers; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1016);--ink:light-dark(#141821,#e8ebf2);--mut:light-dark(#5b6272,#9aa3b6);--line:light-dark(#e2e5ec,#262c38);--panel:light-dark(#f5f6f9,#151a23);--sun:#f5a524;--earth:#3d8bd4;--cor:#d85a30;--vio:#7f77dd;--teal:#1d9e75;--space:#0b1020}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,46px);max-width:20ch;text-wrap:balance}
+h2{font-size:clamp(24px,2.7vw,32px);margin-bottom:6px}
+h3{font-size:17px;margin:0 0 4px}
+.lede{color:var(--mut);max-width:70ch;margin:10px 0 0}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.ctrl{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px 18px;align-items:end;padding:10px max(4vw,16px);max-width:1240px;margin:0 auto}
+.ctrl label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:2px}
+.ctrl .row{display:flex;justify-content:space-between;gap:8px}
+.ctrl b{color:var(--ink);font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--sun);height:28px}
+select,input[type=number]{font:14px Inter,sans-serif;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px;width:100%}
+.site{display:grid;grid-template-columns:minmax(7.5em,1.4fr) repeat(3,minmax(4.4em,1fr));gap:6px}
+.btns{display:flex;gap:6px}
+button{font:600 14px Inter,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px 12px;min-height:40px;cursor:pointer;white-space:nowrap}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-top:18px}
+.space{background:var(--space);border-radius:16px;position:relative;overflow:hidden}
+.fig{position:relative;min-height:420px}
+.fig>canvas,.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.cap{position:absolute;left:14px;top:10px;font-size:13px;color:#b8c2d8;pointer-events:none}
+.cap b{color:#fff;font-weight:600}
+.key{position:absolute;left:14px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#b8c2d8;pointer-events:none;right:14px}
+.key i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle;border-radius:2px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-top:14px}
+.n{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.n span{display:block;font-size:13px;color:var(--mut)}
+.n strong{font:600 clamp(20px,2.4vw,26px) Sora,sans-serif;white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18em),1fr));gap:12px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card p{margin:2px 0 8px;font-size:14.5px;color:var(--mut)}
+.eq{font:13.5px/1.75 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.eq b{color:var(--cor);font-weight:600}
+.eq .k{color:var(--mut)}
+.chart{position:relative;min-height:240px;margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.chart>svg{position:absolute;inset:0;width:100%;height:100%}
+.chart.tall{min-height:300px}
+svg text{font:12px Inter,sans-serif;fill:var(--mut)}
+.prose{max-width:72ch}
+.prose p{margin:8px 0}
+.sec{border-top:1px solid var(--line)}
+.warn{color:var(--cor)!important}
+.small{font-size:13px;color:var(--mut)}
+@media(max-width:960px){.ctrl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.btns{grid-column:1/-1}}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}.fig{min-height:340px}}
+@media(max-width:560px){.ctrl{grid-template-columns:minmax(0,1fr);position:static}.bar{position:static}.site{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div style="font:600 14px Inter,system-ui,sans-serif;padding:10px 16px;background:#00463c;"><a href="../index.html#map" style="color:#e6f5c8;text-decoration:none;margin-right:18px">← Solar learning map</a><a href="../../index.html" style="color:#e6f5c8;text-decoration:none">Rizverse</a></div>
+
+<header class="band"><div class="wrap">
+  <h1>Sun angles, from Earth's orbit to the tracker</h1>
+  <p class="lede">Where declination comes from, why solar noon drifts through the year, and how both become the elevation and azimuth a tracker follows. Drag any picture to turn it. Every equation below shows its numbers for the date, time and site you set here.</p>
+</div></header>
+
+<div class="bar"><div class="ctrl">
+  <label>Site · latitude, longitude, UTC offset
+    <span class="site">
+      <select id="site"><option value="24.73,46.7,3">Riyadh</option><option value="52.52,13.4,1">Berlin</option><option value="37.44,-6.25,1">Seville (PS10)</option><option value="34.34,108.94,8">Xi'an</option><option value="33.8,72.7,5">Wah</option><option value="custom">Custom</option></select>
+      <input type="number" id="lat" step="0.01" min="-89" max="89" value="24.73" aria-label="Latitude">
+      <input type="number" id="lon" step="0.01" min="-180" max="180" value="46.7" aria-label="Longitude">
+      <input type="number" id="tz" step="0.5" min="-12" max="14" value="3" aria-label="UTC offset in hours">
+    </span></label>
+  <label><span class="row">Day of year<b id="dayV"></b></span><input type="range" id="day" min="1" max="365" value="47"></label>
+  <label><span class="row">Clock time (local standard)<b id="timeV"></b></span><input type="range" id="time" min="0" max="24" step="0.05" value="15"></label>
+  <div class="btns"><button id="pYear" aria-pressed="false">Play year</button><button id="pDay" aria-pressed="false">Play day</button></div>
+</div></div>
+
+<!-- ============ 1. DECLINATION ============ -->
+<section class="band"><div class="wrap">
+  <h2>1 · Declination: the tilt seen from the sun</h2>
+  <div class="prose"><p>Earth's axis points the same way in space all year. As Earth goes round the sun, that fixed tilt leans toward the sun in June and away from it in December. The declination δ is the latitude where the sun stands directly overhead at noon: the point where the central ray of sunlight meets the globe at right angles.</p></div>
+  <div class="two">
+    <div class="space fig" id="f1"><canvas id="cOrbit" aria-label="3D view of Earth's orbit with sunlight beam"></canvas>
+      <div class="cap"><b>Orbit</b> · drag to turn · Earth enlarged about 1000×</div>
+      <div class="key"><span><i style="background:#fff"></i>equator</span><span><i style="background:#f5c04a"></i>tropics</span><span><i style="background:#9fd3ff"></i>polar circles</span><span><i style="background:var(--sun)"></i>sunlight</span></div></div>
+    <div class="space fig" id="f2"><canvas id="cGlobe" aria-label="Close-up of Earth with parallel sunlight"></canvas>
+      <div class="cap"><b>Earth up close</b> · sunlight arrives from the left</div>
+      <div class="key"><span><i style="background:var(--sun)"></i>parallel rays</span><span><i style="background:var(--cor)"></i>δ</span><span><i style="background:#7dffb0"></i>your site</span></div></div>
+  </div>
+  <div class="nums">
+    <div class="n"><span>Date</span><strong id="n1d"></strong></div>
+    <div class="n"><span>Sun overhead at</span><strong id="n1s"></strong></div>
+    <div class="n"><span>δ, Cooper (eq. 4.7)</span><strong id="n1c"></strong></div>
+    <div class="n"><span>δ, astronomical</span><strong id="n1e"></strong></div>
+    <div class="n"><span>Difference</span><strong id="n1x"></strong></div>
+  </div>
+  <div class="cards" id="decCards"></div>
+  <div class="chart" id="decChart"><svg aria-label="Declination over the year"></svg></div>
+</div></section>
+
+<!-- ============ 2. EQUATION OF TIME ============ -->
+<section class="band sec"><div class="wrap">
+  <h2>2 · Equation of time: why solar noon is not 12:00</h2>
+  <div class="prose"><p>Clocks assume the sun crosses the sky at a steady 15° per hour. The real sun does not, for two reasons. The tilt makes its east-west speed rise and fall twice a year. The elliptical orbit makes it run fast near perihelion (about 3 January) and slow near aphelion (about 4 July). The equation of time adds the two up in minutes, and the time correction then adds where you sit inside your time zone.</p></div>
+  <div class="two">
+    <div class="chart tall" id="eotChart" style="margin-top:0"><svg aria-label="Equation of time and its two components over the year"></svg></div>
+    <div class="chart tall" id="anaChart" style="margin-top:0"><svg aria-label="Analemma: declination against equation of time"></svg></div>
+  </div>
+  <p class="small">Right: the analemma. Photograph the sun at the same clock time every day for a year and it traces this figure eight: up and down is declination, left and right is the equation of time.</p>
+  <div class="nums">
+    <div class="n"><span>Equation of time</span><strong id="n2e"></strong></div>
+    <div class="n"><span>Time correction TC</span><strong id="n2t"></strong></div>
+    <div class="n"><span>Local solar time</span><strong id="n2l"></strong></div>
+    <div class="n"><span>Solar noon by the clock</span><strong id="n2n"></strong></div>
+  </div>
+  <div class="cards" id="eotCards"></div>
+</div></section>
+
+<!-- ============ 3. SKY ============ -->
+<section class="band sec"><div class="wrap">
+  <h2>3 · From sky to tracker: elevation and azimuth</h2>
+  <div class="prose"><p>Standing at your site, the sky turns about a line parallel to Earth's axis, raised above the north horizon by your latitude. Declination picks which circle round that line the sun follows today; the hour angle says how far round it has gone. Elevation α and azimuth γ re-express that same direction against the horizon, which is what the tracker's two motors need.</p></div>
+  <div class="two">
+    <div class="fig card" id="f3" style="padding:0"><svg id="sky" aria-label="Sky dome with the sun's path, elevation and azimuth"></svg></div>
+    <div>
+      <div class="nums" style="margin-top:0">
+        <div class="n"><span>Hour angle h</span><strong id="n3h"></strong></div>
+        <div class="n"><span>Elevation α</span><strong id="n3a"></strong></div>
+        <div class="n"><span>Azimuth γ, true</span><strong id="n3g"></strong></div>
+        <div class="n"><span>Azimuth, eq. 4.9 as printed</span><strong id="n3q"></strong></div>
+      </div>
+      <div class="cards" id="skyCards"></div>
+    </div>
+  </div>
+  <p class="small" style="margin-top:18px">Equations follow the KSU MS thesis (2015), section 4.2: equation of time 4.2–4.3, time correction 4.4, local solar time 4.5, hour angle 4.6, declination 4.7 (Cooper 1969), elevation 4.8, azimuth 4.9. The "astronomical" declination uses the low-precision almanac formulas (mean anomaly with the equation of centre), good to about 0.01°. The drawings use the astronomical sun; the sky dome uses the thesis equations, as the tracker did.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id),R=Math.PI/180;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a)||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],ml=[31,28,31,30,31,30,31,31,30,31,30,31];
+const dateOf=d=>{d=Math.round(d);let m=0;while(d>ml[m]){d-=ml[m];m++}return d+' '+mon[m]};
+const hm=t=>{t=((t%24)+24)%24;let h=Math.floor(t),m=Math.round((t-h)*60);if(m===60){h=(h+1)%24;m=0}return h+':'+String(m).padStart(2,'0')};
+const sg=(x,d=2)=>(x>=0?'+':'−')+Math.abs(x).toFixed(d),f=(x,d=2)=>(Math.abs(x)<Math.pow(10,-d)/2?0:x).toFixed(d).replace('-','−');
+const EPS=23.439;
+const st={cam1:{a:-35,e:24},cam2:{yaw:0,pitch:10},cam3:{a:205,e:24}};
+
+function model(){const day=+$('day').value,t=+$('time').value,lat=+$('lat').value,lon=+$('lon').value,tz=+$('tz').value;
+  const B=360/365*(day-81),Br=B*R,tilt=9.87*Math.sin(2*Br),orb=-7.53*Math.cos(Br)-1.5*Math.sin(Br),eot=tilt+orb;
+  const lstm=15*tz,tc=4*(lon-lstm)+eot,lst=t+tc/60,h=15*(lst-12),dC=23.45*Math.sin(Br);
+  const n=5478+day+(t-tz-12)/24,g=(357.529+0.98560028*n),q=280.459+0.98564736*n,gr=g*R;
+  const L=((q+1.915*Math.sin(gr)+0.02*Math.sin(2*gr))%360+360)%360,dE=Math.asin(Math.sin(EPS*R)*Math.sin(L*R))/R;
+  const sv=(dl,hh)=>{const p=lat*R,d=dl*R,w=hh*R;return [-Math.cos(d)*Math.sin(w),Math.sin(d)*Math.cos(p)-Math.cos(d)*Math.sin(p)*Math.cos(w),Math.sin(d)*Math.sin(p)+Math.cos(d)*Math.cos(p)*Math.cos(w)]};
+  const S=sv(dC,h),al=Math.asin(S[2])/R,gT=(Math.atan2(S[0],S[1])/R+360)%360;
+  const ca=Math.max(-1,Math.min(1,(Math.sin(dC*R)*Math.cos(lat*R)-Math.cos(dC*R)*Math.sin(lat*R)*Math.cos(h*R))/Math.cos(al*R))),gQ=Math.acos(ca)/R;
+  const qm=((q%360)+360)%360;
+  return {day,t,lat,lon,tz,B,tilt,orb,eot,lstm,tc,lst,h,dC,dE,L,g:((g%360)+360)%360,qm,S,al,gT,gQ,sv,noon:12-tc/60,site:$('site').selectedOptions[0].textContent}}
+
+/* ---------- canvas helpers ---------- */
+function fit(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return {g,W:r.width,H:r.height,d}}
+function camAE(a,e){a*=R;e*=R;return {r:[-Math.cos(a),Math.sin(a),0],u:[-Math.sin(e)*Math.sin(a),-Math.sin(e)*Math.cos(a),Math.cos(e)],v:[Math.cos(e)*Math.sin(a),Math.cos(e)*Math.cos(a),Math.sin(e)]}}
+const stars=(()=>{let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;return Array.from({length:140},()=>[r(),r(),r()*1.2+.3,r()*.6+.2])})();
+function sky(g,W,H){g.fillStyle='#0b1020';g.fillRect(0,0,W,H);stars.forEach(([x,y,s,a])=>{g.fillStyle=`rgba(255,255,255,${a})`;g.fillRect(x*W,y*H,s,s)})}
+function shadeSphere(g,cx,cy,rad,cam,sunDir,day,night){const x0=Math.floor(cx-rad),y0=Math.floor(cy-rad),n=Math.ceil(rad*2)+1,d=window.devicePixelRatio||1;
+  const img=g.createImageData(Math.ceil(n*d),Math.ceil(n*d)),D=img.data,N=Math.ceil(n*d);
+  for(let j=0;j<N;j++){for(let i=0;i<N;i++){const sx=(x0+i/d-cx)/rad,sy=-(y0+j/d-cy)/rad,rr=sx*sx+sy*sy;if(rr>1)continue;const sz=Math.sqrt(1-rr);
+    const w=[cam.r[0]*sx+cam.u[0]*sy+cam.v[0]*sz,cam.r[1]*sx+cam.u[1]*sy+cam.v[1]*sz,cam.r[2]*sx+cam.u[2]*sy+cam.v[2]*sz],l=dot(w,sunDir);
+    const k=l>0?.35+.65*l:0,c=l>0?day:night,o=(j*N+i)*4,edge=Math.min(1,(1-Math.sqrt(rr))*rad*d*.8);
+    D[o]=c[0]*(l>0?k:1);D[o+1]=c[1]*(l>0?k:1);D[o+2]=c[2]*(l>0?k:1);D[o+3]=255*edge}}
+  const tmp=document.createElement('canvas');tmp.width=N;tmp.height=N;tmp.getContext('2d').putImageData(img,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(tmp,x0*d,y0*d);g.restore()}
+function ring(g,P,ctr,rad,a,b1,b2,lat,cam,col,w,dash){const pts=[];for(let k=0;k<=96;k++){const t=k/96*2*Math.PI,loc=add(mul(add(mul(b1,Math.cos(t)),mul(b2,Math.sin(t))),Math.cos(lat*R)),mul(a,Math.sin(lat*R)));pts.push([P(add(ctr,mul(loc,rad))),dot(loc,cam.v)>0])}
+  g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();let on=false;pts.forEach(([p,vis])=>{if(vis){on?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);on=true}else on=false});g.stroke();g.setLineDash([]);
+  let best=null;pts.forEach(([p,vis])=>{if(vis&&(!best||p[0]>best[0]))best=p});return best}
+
+/* ---------- 1a. orbit ---------- */
+function drawOrbit(m){const {g,W,H}=fit($('cOrbit'));sky(g,W,H);const cam=camAE(st.cam1.a,st.cam1.e),K=Math.min(W*.4,H*.43),cx=W/2,cy=H*.53;
+  const P=p=>[cx+K*dot(p,cam.r),cy-K*dot(p,cam.u)];const lam=m.L*R,sDir=[Math.cos(lam),Math.sin(lam),0],E=mul(sDir,-1),a=[0,Math.sin(EPS*R),Math.cos(EPS*R)];
+  const ringPts=[];for(let k=0;k<=180;k++){const t=k/180*2*Math.PI;ringPts.push([Math.cos(t),Math.sin(t),0])}
+  const drawRing=(front)=>{g.strokeStyle='rgba(180,195,230,.45)';g.lineWidth=1.2;g.beginPath();let on=false;ringPts.forEach(p=>{const vis=(dot(p,cam.v)>=0)===front;const s=P(p);if(vis){on?g.lineTo(s[0],s[1]):g.moveTo(s[0],s[1]);on=true}else on=false});g.stroke()};
+  drawRing(false);
+  const seasons=[[90,'June solstice'],[180,'Sept equinox'],[270,'Dec solstice'],[0,'March equinox']];
+  seasons.forEach(([lmb,txt])=>{const pE=mul([Math.cos(lmb*R),Math.sin(lmb*R),0],-1),p=P(pE),a1=P(add(pE,mul(a,-.09))),a2=P(add(pE,mul(a,.09)));
+    g.strokeStyle='rgba(200,210,235,.55)';g.lineWidth=1.5;g.beginPath();g.moveTo(a1[0],a1[1]);g.lineTo(a2[0],a2[1]);g.stroke();g.fillStyle='rgba(200,210,235,.6)';g.beginPath();g.arc(p[0],p[1],3,0,7);g.fill();
+    g.fillStyle='#b8c2d8';g.font='12px Inter';g.textAlign='center';g.fillText(txt,p[0],p[1]+(dot(pE,cam.u)<0?22:-12))});
+  const S0=P([0,0,0]),rs=K*.11;g.fillStyle='rgba(245,165,36,.18)';g.beginPath();g.arc(S0[0],S0[1],rs*1.9,0,7);g.fill();g.fillStyle='#f5a524';g.beginPath();g.arc(S0[0],S0[1],rs,0,7);g.fill();
+  const Pe=P(E),re=K*.16,dx=Pe[0]-S0[0],dy=Pe[1]-S0[1],dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl,nx=-uy,ny=ux;
+  const behind=dot(E,cam.v)<0&&dl<rs+re;
+  if(!behind){g.fillStyle='rgba(245,165,36,.16)';g.beginPath();g.moveTo(S0[0]+nx*rs*.8,S0[1]+ny*rs*.8);g.lineTo(Pe[0]+nx*re,Pe[1]+ny*re);g.lineTo(Pe[0]-nx*re,Pe[1]-ny*re);g.lineTo(S0[0]-nx*rs*.8,S0[1]-ny*rs*.8);g.closePath();g.fill();
+    g.strokeStyle='rgba(255,200,90,.75)';g.lineWidth=1.2;for(let k=-2;k<=2;k++){const f=k/2.6,x1=S0[0]+ux*rs+nx*rs*.8*f,y1=S0[1]+uy*rs+ny*rs*.8*f,x2=Pe[0]-ux*re*Math.sqrt(1-f*f)+nx*re*f,y2=Pe[1]-uy*re*Math.sqrt(1-f*f)+ny*re*f;
+      g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();const ax=x2-ux*7,ay=y2-uy*7;g.beginPath();g.moveTo(x2,y2);g.lineTo(ax+nx*3,ay+ny*3);g.lineTo(ax-nx*3,ay-ny*3);g.closePath();g.fillStyle='rgba(255,200,90,.9)';g.fill()}
+    g.fillStyle='#ffd27a';g.font='12px Inter';g.textAlign='center';g.fillText('sunlight',(S0[0]+Pe[0])/2+nx*(re+14),(S0[1]+Pe[1])/2+ny*(re+14))}
+  drawRing(true);
+  shadeSphere(g,Pe[0],Pe[1],re,cam,sDir,[70,150,235],[16,34,66]);
+  const b1=[1,0,0],b2=cross(a,b1),rw=re/K;
+  ring(g,P,E,rw,a,b1,b2,0,cam,'#ffffff',1.6);[23.44,-23.44].forEach(l=>ring(g,P,E,rw,a,b1,b2,l,cam,'#f5c04a',1.2));[66.56,-66.56].forEach(l=>ring(g,P,E,rw,a,b1,b2,l,cam,'#9fd3ff',1.2));
+  const n1=P(add(E,mul(a,rw*1.6))),n2=P(add(E,mul(a,-rw*1.6)));g.strokeStyle='#e8ecf7';g.lineWidth=1.6;g.beginPath();g.moveTo(n2[0],n2[1]);g.lineTo(n1[0],n1[1]);g.stroke();
+  g.fillStyle='#e8ecf7';g.font='600 12px Inter';g.textAlign='left';g.fillText('N',n1[0]+4,n1[1]);
+  const ss=add(E,mul(sDir,rw));if(dot(sDir,cam.v)>0){const p=P(ss);g.fillStyle='#ff7a4d';g.beginPath();g.arc(p[0],p[1],3.5,0,7);g.fill()}
+  g.fillStyle='#fff';g.font='600 13px Inter';g.textAlign='center';g.fillText(dateOf(m.day),Pe[0],Pe[1]+re+34)}
+
+/* ---------- 1b. globe ---------- */
+function drawGlobe(m){const {g,W,H}=fit($('cGlobe'));sky(g,W,H);const lam=m.L*R,s=[Math.cos(lam),Math.sin(lam),0],a=[0,Math.sin(EPS*R),Math.cos(EPS*R)];
+  let v=nrm(cross(s,a));let u=nrm(sub(a,mul(v,dot(a,v))));let r=cross(u,v);if(dot(s,r)>0){v=mul(v,-1);u=nrm(sub(a,mul(v,dot(a,v))));r=cross(u,v)}
+  const yw=st.cam2.yaw*R,c=Math.cos(yw),sn=Math.sin(yw),rot=x=>add(add(mul(x,c),mul(cross(a,x),sn)),mul(a,dot(a,x)*(1-c)));
+  v=rot(v);const pt=st.cam2.pitch*R;let u0=nrm(sub(a,mul(v,dot(a,v))));v=nrm(add(mul(v,Math.cos(pt)),mul(u0,-Math.sin(pt))));u=nrm(sub(a,mul(v,dot(a,v))));r=cross(u,v);const cam={r,u,v};
+  const K=Math.min(W*.3,H*.36),cx=W*.6,cy=H*.5,P=p=>[cx+K*dot(p,r),cy-K*dot(p,u)];
+  const e1=nrm(sub(s,mul(a,dot(s,a)))),e2=cross(a,e1),w=nrm(sub(a,mul(s,dot(a,s))));
+  g.lineWidth=1.3;for(let k=-3;k<=3;k++){const off=mul(w,k*.3),from=P(add(off,mul(s,3.2))),hit=add(off,mul(s,Math.sqrt(1-(k*.3)**2))),to=P(hit);
+    g.strokeStyle=k===0?'rgba(255,200,90,1)':'rgba(255,200,90,.55)';g.lineWidth=k===0?2.4:1.3;g.beginPath();g.moveTo(from[0],from[1]);g.lineTo(to[0],to[1]);g.stroke();
+    const ux=to[0]-from[0],uy=to[1]-from[1],l=Math.hypot(ux,uy)||1,ax=to[0]-ux/l*8,ay=to[1]-uy/l*8;g.fillStyle=g.strokeStyle;g.beginPath();g.moveTo(to[0],to[1]);g.lineTo(ax-uy/l*3.5,ay+ux/l*3.5);g.lineTo(ax+uy/l*3.5,ay-ux/l*3.5);g.closePath();g.fill()}
+  shadeSphere(g,cx,cy,K,cam,s,[70,150,235],[14,30,60]);
+  g.strokeStyle='rgba(255,255,255,.16)';g.lineWidth=1;for(let k=0;k<12;k++){const mer=m.h*R+k*Math.PI/6,dir=add(mul(e1,Math.cos(mer)),mul(e2,Math.sin(mer)));g.beginPath();let on=false;
+    for(let j=0;j<=48;j++){const la=-Math.PI/2+j/48*Math.PI,p=add(mul(dir,Math.cos(la)),mul(a,Math.sin(la)));if(dot(p,v)>0){const q=P(p);on?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);on=true}else on=false}g.stroke()}
+  const b1=e1,b2=e2,labs=[[0,'#ffffff',1.8,'Equator'],[23.44,'#f5c04a',1.4,'Tropic of Cancer 23.44° N'],[-23.44,'#f5c04a',1.4,'Tropic of Capricorn 23.44° S'],[66.56,'#9fd3ff',1.4,'Arctic Circle 66.56° N'],[-66.56,'#9fd3ff',1.4,'Antarctic Circle 66.56° S']];
+  const ends=labs.map(([l,col,wd])=>ring(g,P,[0,0,0],1,a,b1,b2,l,cam,col,wd));
+  g.font='12px Inter';g.textAlign='left';labs.forEach(([l,col,,txt],i)=>{const e=ends[i];if(!e)return;const x=Math.max(e[0]+8,cx+K*0.15);if(x+8>W)return;g.fillStyle=col;g.fillText(W<430?txt.split(' ')[0]+(txt.includes('N')&&l?' N':l?' S':''):txt,Math.min(x,W-150),e[1]+4)});
+  const n1=P(mul(a,1.28)),n2=P(mul(a,-1.22));g.strokeStyle='#e8ecf7';g.lineWidth=1.8;g.beginPath();g.moveTo(n2[0],n2[1]);g.lineTo(n1[0],n1[1]);g.stroke();g.fillStyle='#e8ecf7';g.font='600 13px Inter';g.fillText('N',n1[0]+5,n1[1]);
+  const ex=P(mul(e1,1.55)),o=P([0,0,0]);g.setLineDash([5,5]);g.strokeStyle='rgba(255,255,255,.6)';g.lineWidth=1.2;g.beginPath();g.moveTo(o[0],o[1]);g.lineTo(ex[0],ex[1]);g.stroke();
+  g.strokeStyle='rgba(255,200,90,.8)';const sx=P(mul(s,1.55));g.beginPath();g.moveTo(o[0],o[1]);g.lineTo(sx[0],sx[1]);g.stroke();g.setLineDash([]);
+  const dl=Math.asin(dot(s,a));g.strokeStyle='#ff7a4d';g.lineWidth=3;g.beginPath();for(let k=0;k<=24;k++){const t=dl*k/24,p=P(mul(add(mul(e1,Math.cos(t)),mul(a,Math.sin(t))),1.38));k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke();
+  const lp=P(mul(add(mul(e1,Math.cos(dl/2)),mul(a,Math.sin(dl/2))),1.5));g.fillStyle='#ff9a72';g.font='600 16px Sora';g.textAlign='center';g.fillText('δ',lp[0]-6,lp[1]+5);
+  const ssp=P(s);g.fillStyle='#ff7a4d';g.beginPath();g.arc(ssp[0],ssp[1],5,0,7);g.fill();
+  const obs=add(mul(add(mul(e1,Math.cos(m.h*R)),mul(e2,Math.sin(m.h*R))),Math.cos(m.lat*R)),mul(a,Math.sin(m.lat*R)));
+  if(dot(obs,v)>0){const op=P(obs);g.fillStyle='#7dffb0';g.beginPath();g.arc(op[0],op[1],5,0,7);g.fill();g.strokeStyle='#0b1020';g.lineWidth=1.5;g.stroke();g.fillStyle='#bfffd6';g.font='600 12px Inter';g.textAlign='left';g.fillText(m.site,op[0]+8,op[1]-6)}
+  g.fillStyle='#b8c2d8';g.font='12px Inter';g.textAlign='left';g.fillText(m.S[2]>0?'day at your site':'night at your site',14,H-34)}
+
+/* ---------- svg charts ---------- */
+const X0=46;
+function axisYears(W,H,top,bot){let h='';[[1,'Jan'],[32,'Feb'],[60,'Mar'],[91,'Apr'],[121,'May'],[152,'Jun'],[182,'Jul'],[213,'Aug'],[244,'Sep'],[274,'Oct'],[305,'Nov'],[335,'Dec']].forEach(([d,t],i)=>{const x=X0+(d-1)/364*(W-X0-16);h+=`<line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="var(--line)"/>`;if(W>480||i%2===0)h+=`<text x="${x+3}" y="${bot+16}">${t}</text>`});return h}
+function drawDecChart(m){const s=$('decChart').firstElementChild,W=s.clientWidth,H=s.clientHeight;if(!W)return;const top=28,bot=H-28,X=d=>X0+(d-1)/364*(W-X0-16),Y=v=>(top+bot)/2-v*(bot-top)/52;
+  let h=axisYears(W,H,top,bot);[-23.44,0,23.44].forEach(v=>{h+=`<line x1="${X0}" y1="${Y(v)}" x2="${W-16}" y2="${Y(v)}" stroke="var(--line)" ${v?'stroke-dasharray="4 4"':''}/><text x="${X0-6}" y="${Y(v)+4}" text-anchor="end">${v?(v>0?'+':'−')+'23.4°':'0°'}</text>`});
+  const ex=[],co=[];for(let d=1;d<=365;d+=2){const n=5478+d,gg=(357.529+0.98560028*n)*R,q=280.459+0.98564736*n,L=(q+1.915*Math.sin(gg)+0.02*Math.sin(2*gg))*R;ex.push(X(d)+','+Y(Math.asin(Math.sin(EPS*R)*Math.sin(L))/R));co.push(X(d)+','+Y(23.45*Math.sin(360/365*(d-81)*R)))}
+  h+=`<polyline points="${ex.join(' ')}" fill="none" stroke="var(--earth)" stroke-width="2.4"/><polyline points="${co.join(' ')}" fill="none" stroke="var(--cor)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+  h+=`<line x1="${X(m.day)}" y1="${top}" x2="${X(m.day)}" y2="${bot}" stroke="var(--ink)" stroke-opacity=".5"/><circle cx="${X(m.day)}" cy="${Y(m.dE)}" r="5" fill="var(--earth)" stroke="var(--bg)" stroke-width="2"/>`;
+  h+=`<text x="${X0}" y="16" style="fill:var(--ink);font-weight:600">Declination through the year</text><line x1="${W-230}" y1="12" x2="${W-210}" y2="12" stroke="var(--earth)" stroke-width="2.4"/><text x="${W-205}" y="16">astronomical</text><line x1="${W-120}" y1="12" x2="${W-100}" y2="12" stroke="var(--cor)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${W-95}" y="16">Cooper</text>`;
+  s.innerHTML=h}
+function drawEotChart(m){const s=$('eotChart').firstElementChild,W=s.clientWidth,H=s.clientHeight;if(!W)return;const top=40,bot=H-28,X=d=>X0+(d-1)/364*(W-X0-16),Y=v=>(top+bot)/2-v*(bot-top)/36;
+  let h=axisYears(W,H,top,bot);[-15,-10,-5,0,5,10,15].forEach(v=>{h+=`<line x1="${X0}" y1="${Y(v)}" x2="${W-16}" y2="${Y(v)}" stroke="var(--line)" ${v?'':'stroke-width="1.5"'}/><text x="${X0-6}" y="${Y(v)+4}" text-anchor="end">${v>0?'+':v<0?'−':''}${Math.abs(v)}</text>`});
+  const A=[],Bp=[],T=[];for(let d=1;d<=365;d+=2){const b=360/365*(d-81)*R,t1=9.87*Math.sin(2*b),t2=-7.53*Math.cos(b)-1.5*Math.sin(b);A.push(X(d)+','+Y(t1));Bp.push(X(d)+','+Y(t2));T.push(X(d)+','+Y(t1+t2))}
+  h+=`<polyline points="${A.join(' ')}" fill="none" stroke="var(--vio)" stroke-width="1.6"/><polyline points="${Bp.join(' ')}" fill="none" stroke="var(--teal)" stroke-width="1.6"/><polyline points="${T.join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.6"/>`;
+  h+=`<line x1="${X(m.day)}" y1="${top}" x2="${X(m.day)}" y2="${bot}" stroke="var(--ink)" stroke-opacity=".45"/><circle cx="${X(m.day)}" cy="${Y(m.tilt)}" r="4" fill="var(--vio)"/><circle cx="${X(m.day)}" cy="${Y(m.orb)}" r="4" fill="var(--teal)"/><circle cx="${X(m.day)}" cy="${Y(m.eot)}" r="5.5" fill="var(--sun)" stroke="var(--bg)" stroke-width="2"/>`;
+  h+=`<text x="${X0}" y="16" style="fill:var(--ink);font-weight:600">Equation of time, minutes (sun ahead of clock is +)</text><line x1="${X0}" y1="28" x2="${X0+18}" y2="28" stroke="var(--vio)" stroke-width="1.6"/><text x="${X0+22}" y="32">tilt 9.87 sin 2B</text><line x1="${X0+130}" y1="28" x2="${X0+148}" y2="28" stroke="var(--teal)" stroke-width="1.6"/><text x="${X0+152}" y="32">orbit −7.53 cos B − 1.5 sin B</text><line x1="${Math.min(W-70,X0+345)}" y1="28" x2="${Math.min(W-52,X0+363)}" y2="28" stroke="var(--ink)" stroke-width="2.6"/><text x="${Math.min(W-48,X0+367)}" y="32">sum</text>`;
+  s.innerHTML=h}
+function drawAna(m){const s=$('anaChart').firstElementChild,W=s.clientWidth,H=s.clientHeight;if(!W)return;const l=52,rt=W-20,top=30,bot=H-34,X=e=>l+(e+17)/34*(rt-l),Y=d=>(top+bot)/2-d*(bot-top)/52;
+  let h=`<line x1="${X(0)}" y1="${top}" x2="${X(0)}" y2="${bot}" stroke="var(--line)" stroke-width="1.5"/><line x1="${l}" y1="${Y(0)}" x2="${rt}" y2="${Y(0)}" stroke="var(--line)" stroke-width="1.5"/>`;
+  [-15,-10,-5,5,10,15].forEach(v=>{h+=`<text x="${X(v)}" y="${bot+16}" text-anchor="middle">${v>0?'+':'−'}${Math.abs(v)}</text>`});[-20,-10,10,20].forEach(v=>{h+=`<text x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v>0?'+':'−'}${Math.abs(v)}°</text>`});
+  const pts=[];for(let d=1;d<=366;d++){const b=360/365*(d-81)*R,e=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b),dd=23.45*Math.sin(b);pts.push(X(e)+','+Y(dd))}
+  h+=`<polyline points="${pts.join(' ')}" fill="none" stroke="var(--sun)" stroke-width="2.4"/>`;
+  [[172,'Jun 21'],[355,'Dec 21'],[80,'Mar 21'],[266,'Sep 23'],[44,'Feb 13'],[307,'Nov 3']].forEach(([d,t])=>{const b=360/365*(d-81)*R,e=9.87*Math.sin(2*b)-7.53*Math.cos(b)-1.5*Math.sin(b),dd=23.45*Math.sin(b);h+=`<circle cx="${X(e)}" cy="${Y(dd)}" r="2.5" fill="var(--mut)"/><text x="${X(e)+(e>0?8:-8)}" y="${Y(dd)+4}" text-anchor="${e>0?'start':'end'}">${t}</text>`});
+  h+=`<circle cx="${X(m.eot)}" cy="${Y(m.dC)}" r="7" fill="var(--sun)" stroke="var(--ink)" stroke-width="1.5"/>`;
+  h+=`<text x="${l}" y="16" style="fill:var(--ink);font-weight:600">Analemma: δ against equation of time</text><text x="${rt}" y="${bot+30}" text-anchor="end">← sun behind clock · minutes · sun ahead of clock →</text>`;
+  s.innerHTML=h}
+
+/* ---------- sky dome ---------- */
+function drawSky(m){const s=$('sky'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const cam=camAE(st.cam3.a,st.cam3.e),K=Math.min(W*.42,H*.52),cx=W/2,cy=H*.66;
+  const P=p=>[cx+K*dot(p,cam.r),cy-K*dot(p,cam.u)],pl=a=>a.map(p=>P(p).map(v=>v.toFixed(1)).join(',')).join(' ');
+  let h='';const rg=[];for(let i=0;i<=72;i++){const w=i/72*2*Math.PI;rg.push([Math.sin(w),Math.cos(w),0])}
+  h+=`<polygon points="${pl(rg)}" fill="var(--panel)" stroke="var(--line)" stroke-width="1.5"/>`;
+  [[0,'N'],[90,'E'],[180,'S'],[270,'W']].forEach(([a,n])=>{const p=P([1.13*Math.sin(a*R),1.13*Math.cos(a*R),0]);h+=`<text x="${p[0]}" y="${p[1]+5}" text-anchor="middle" style="fill:var(--ink);font-weight:600;font-size:14px">${n}</text>`});
+  [0,90].forEach(a=>{const mm=[];for(let i=0;i<=36;i++){const w=i/36*Math.PI;mm.push([Math.cos(w)*Math.sin(a*R),Math.cos(w)*Math.cos(a*R),Math.sin(w)])}h+=`<polyline points="${pl(mm)}" fill="none" stroke="var(--line)" stroke-width="1.2" stroke-dasharray="2 5"/>`});
+  const ax=[0,Math.cos(m.lat*R),Math.sin(m.lat*R)],ae=P(mul(ax,1.06)),ab=P(mul(ax,-.3)),O=P([0,0,0]);
+  h+=`<line x1="${ab[0]}" y1="${ab[1]}" x2="${ae[0]}" y2="${ae[1]}" stroke="var(--earth)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${ae[0]+6}" y="${ae[1]-4}" style="fill:var(--earth)">parallel to Earth's axis</text>`;
+  const segs=[];let seg=[];for(let k=-180;k<=180;k+=2){const vv=m.sv(m.dC,k);if(vv[2]>=0)seg.push(vv);else if(seg.length){segs.push(seg);seg=[]}}if(seg.length)segs.push(seg);
+  segs.forEach(sg2=>{if(sg2.length>1)h+=`<polyline points="${pl(sg2)}" fill="none" stroke="var(--sun)" stroke-width="2.6"/>`});
+  const nn=m.sv(m.dC,0);if(nn[2]>0){const np=P(nn);h+=`<circle cx="${np[0]}" cy="${np[1]}" r="3" fill="var(--sun)"/><text x="${np[0]}" y="${np[1]-9}" text-anchor="middle">solar noon</text>`}
+  const S=m.S;if(S[2]>0){const fl=Math.hypot(S[0],S[1])||1,fv=[S[0]/fl,S[1]/fl,0],Sp=P(S),Fp=P(fv);
+    h+=`<line x1="${O[0]}" y1="${O[1]}" x2="${Fp[0]}" y2="${Fp[1]}" stroke="var(--mut)"/><line x1="${Sp[0]}" y1="${Sp[1]}" x2="${Fp[0]}" y2="${Fp[1]}" stroke="var(--mut)" stroke-dasharray="4 4"/><line x1="${O[0]}" y1="${O[1]}" x2="${Sp[0]}" y2="${Sp[1]}" stroke="var(--sun)" stroke-width="1.6"/>`;
+    const ea=[];for(let i=0;i<=20;i++){const w=m.al*R*i/20;ea.push([.38*Math.cos(w)*fv[0],.38*Math.cos(w)*fv[1],.38*Math.sin(w)])}h+=`<polyline points="${pl(ea)}" fill="none" stroke="var(--cor)" stroke-width="3.2"/>`;
+    const el=P([.5*Math.cos(m.al*R/2)*fv[0],.5*Math.cos(m.al*R/2)*fv[1],.5*Math.sin(m.al*R/2)]);h+=`<text x="${el[0]}" y="${el[1]}" style="fill:var(--cor);font:600 16px Sora;paint-order:stroke;stroke:var(--bg);stroke-width:4px">α</text>`;
+    const za=[];for(let i=0;i<=40;i++){const w=m.gT*R*i/40;za.push([.27*Math.sin(w),.27*Math.cos(w),0])}h+=`<polyline points="${pl(za)}" fill="none" stroke="var(--vio)" stroke-width="3.2"/>`;
+    const zl=P([.17*Math.sin(m.gT*R/2),.17*Math.cos(m.gT*R/2),0]);h+=`<text x="${zl[0]}" y="${zl[1]+5}" text-anchor="middle" style="fill:var(--vio);font:600 16px Sora;paint-order:stroke;stroke:var(--bg);stroke-width:4px">γ</text>`;
+    h+=`<circle cx="${Sp[0]}" cy="${Sp[1]}" r="12" fill="var(--sun)" stroke="var(--bg)" stroke-width="2"/>`}
+  else h+=`<text x="${W/2}" y="30" text-anchor="middle" style="fill:var(--ink)">The sun is below the horizon at this time</text>`;
+  h+=`<circle cx="${O[0]}" cy="${O[1]}" r="4" fill="var(--ink)"/><text x="${O[0]+8}" y="${O[1]+16}">tracker</text><text x="14" y="22" style="fill:var(--ink);font-weight:600">Sky dome · drag to turn</text>`;
+  s.innerHTML=h}
+
+/* ---------- equation cards ---------- */
+const card=(t,p,eq)=>`<div class="card"><h3>${t}</h3><p>${p}</p><div class="eq">${eq}</div></div>`;
+function cards(m){
+  const lamC=m.B;
+  $('decCards').innerHTML=
+   card('Where we are in the year','Day 81 is 22 March, about the spring equinox, so B starts there and goes once round per year. The same B drives the equation of time below.',`B = (360/365)(d − 81)
+  = (360/365)(${m.day} − 81) = <b>${f(m.B)}°</b>`)+
+   card('Cooper (1969), thesis eq. 4.7','A single sine: the tilt sets the height of the swing, the year sets its period. It treats the orbit as a circle walked at constant speed.',`δ = 23.45° · sin B
+  = 23.45° · sin(${f(m.B)}°) = <b>${f(m.dC)}°</b>`)+
+   card('Astronomical, for comparison','Where the sun really is on the ecliptic: mean longitude plus the equation of centre, which speeds Earth up near perihelion. Then the exact rotation by the tilt ε.',`g = ${f(m.g)}°  <span class="k">mean anomaly</span>
+λ = q + 1.915° sin g + 0.020° sin 2g = <b>${f(m.L)}°</b>
+δ = asin(sin ε · sin λ), ε = ${EPS}°
+  = <b>${f(m.dE)}°</b>   <span class="k">Cooper is ${sg(m.dC-m.dE)}° off</span>`);
+  const ahead=m.eot>=0;
+  $('eotCards').innerHTML=
+   card('1 · Tilt term','The sun moves evenly along the tilted ecliptic, but time is counted along the equator. Near the equinoxes part of each step goes north or south, near the solstices all of it goes east. Twice a year, so 2B.',`9.87 · sin 2B = 9.87 · sin(${f(2*m.B)}°)
+  = <b>${f(m.tilt)} min</b>`)+
+   card('2 · Orbit term','Earth moves fastest at perihelion about 3 January. The cos and sin pair is one wave shifted from the equinox to perihelion: −7.68 cos(B − 11.3°).',`−7.53 · cos B − 1.5 · sin B
+  = −7.53 · ${f(Math.cos(m.B*R),3)} − 1.5 · ${f(Math.sin(m.B*R),3)}
+  = <b>${f(m.orb)} min</b>`)+
+   card('3 · Equation of time, eq. 4.2','Add the two. Positive means the real sun runs ahead of the clock sun.',`EoT = ${f(m.tilt)} + (${f(m.orb)})
+    = <b>${f(m.eot)} min</b>   <span class="k">sun ${ahead?'ahead of':'behind'} the clock</span>`)+
+   card('4 · Your time-zone meridian','Each hour of time zone is 15° of longitude. Written with its sign, so sites west of Greenwich come out negative.',`LSTM = 15° × (UTC ${sg(m.tz,1)} h) = <b>${f(m.lstm,1)}°</b>`)+
+   card('5 · Time correction, eq. 4.4','The sun takes 4 minutes to cross 1° of longitude. East of your zone meridian it arrives early; then add the equation of time.',`TC = 4 min/° × (${f(m.lon)}° − ${f(m.lstm,1)}°) + (${f(m.eot)})
+   = ${f(4*(m.lon-m.lstm))} + (${f(m.eot)}) = <b>${f(m.tc)} min</b>`)+
+   card('6 · Local solar time, eq. 4.5','Shift the clock by TC. At solar time 12:00 the sun is due south (or due north south of the tropics).',`LST = ${hm(m.t)} + (${f(m.tc)}) / 60
+    = <b>${hm(m.lst)}</b>   <span class="k">solar noon at ${hm(m.noon)} on the clock</span>`)+
+   card('7 · Hour angle, eq. 4.6','Solar time turned into an angle: 15° per hour, negative before noon, positive after. This is the number the sky equations use.',`h = 15° × (${f(m.lst,3)} − 12)
+  = <b>${f(m.h)}°</b>`);
+  const sp=Math.sin(m.lat*R),cp=Math.cos(m.lat*R),sd=Math.sin(m.dC*R),cd=Math.cos(m.dC*R),ch=Math.cos(m.h*R),arg=sd*sp+cd*cp*ch;
+  const num=sd*cp-cd*sp*ch,afternoon=m.h>0;
+  $('skyCards').innerHTML=
+   card('Elevation, eq. 4.8','The vertical component of the sun direction, read straight off as a sine.',`sin α = sin δ sin φ + cos δ cos φ cos h
+      = ${f(sd,3)}·${f(sp,3)} + ${f(cd,3)}·${f(cp,3)}·${f(ch,3)}
+      = ${f(arg,4)}  →  α = <b>${f(m.al)}°</b>`)+
+   card('Azimuth, eq. 4.9 as printed','The north component divided by cos α gives cos γ. But arccos only answers between 0° and 180°, the eastern half of the sky.',`cos γ = (sin δ cos φ − cos δ sin φ cos h) / cos α
+      = ${f(num,4)} / ${f(Math.cos(m.al*R),4)}
+  γ = <b>${f(m.gQ)}°</b>   ${afternoon?'<span class="k">wrong half after noon</span>':'<span class="k">correct before noon</span>'}`)+
+   card('Azimuth, quadrant fixed','After noon (h &gt; 0) the sun is in the west, so take 360° minus the arccos result. atan2 of the east and north components does the same in one step.',`γ = ${afternoon?`360° − ${f(m.gQ)}°`:'eq. 4.9 result'}  =  atan2(E, N)
+  = <b>${f(m.gT)}°</b>   <span class="k">from north, clockwise</span>`)}
+
+/* ---------- numbers ---------- */
+function nums(m){$('n1d').textContent=dateOf(m.day);$('n1s').textContent=Math.abs(m.dE).toFixed(1)+'° '+(m.dE>=0?'N':'S');$('n1c').textContent=f(m.dC)+'°';$('n1e').textContent=f(m.dE)+'°';$('n1x').textContent=sg(m.dC-m.dE)+'°';
+  $('n2e').textContent=sg(m.eot,1)+' min';$('n2t').textContent=sg(m.tc,1)+' min';$('n2l').textContent=hm(m.lst);$('n2n').textContent=hm(m.noon);
+  $('n3h').textContent=sg(m.h,1)+'°';$('n3a').textContent=f(m.al,1)+'°';$('n3g').textContent=f(m.gT,1)+'°';const q=$('n3q');q.textContent=f(m.gQ,1)+'°';q.classList.toggle('warn',m.h>0&&m.S[2]>0);
+  $('dayV').textContent=dateOf(m.day);$('timeV').textContent=hm(m.t)}
+
+let raf=0;function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const m=model();nums(m);cards(m);drawOrbit(m);drawGlobe(m);drawDecChart(m);drawEotChart(m);drawAna(m);drawSky(m)})}
+
+/* ---------- events ---------- */
+['day','time','lat','lon','tz'].forEach(id=>$(id).addEventListener('input',()=>{if(['lat','lon','tz'].includes(id))$('site').value='custom';render()}));
+$('site').addEventListener('change',e=>{const v=e.target.value;if(v!=='custom'){const [a,b,c]=v.split(',');$('lat').value=a;$('lon').value=b;$('tz').value=c}render()});
+function dragOn(el,fn){let d=null;el.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId);el.style.cursor='grabbing'});el.addEventListener('pointermove',e=>{if(!d)return;fn(e.clientX-d[0],e.clientY-d[1]);d=[e.clientX,e.clientY];render()});el.addEventListener('pointerup',()=>{d=null;el.style.cursor='grab'})}
+dragOn($('cOrbit'),(dx,dy)=>{st.cam1.a+=dx*.4;st.cam1.e=Math.max(-80,Math.min(85,st.cam1.e+dy*.3))});
+dragOn($('cGlobe'),(dx,dy)=>{st.cam2.yaw-=dx*.4;st.cam2.pitch=Math.max(-70,Math.min(70,st.cam2.pitch+dy*.3))});
+dragOn($('sky'),(dx,dy)=>{st.cam3.a+=dx*.5;st.cam3.e=Math.max(5,Math.min(80,st.cam3.e+dy*.3))});
+let timer=null,mode=null;const slow=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function play(which){const was=mode;clearInterval(timer);timer=null;mode=null;$('pYear').setAttribute('aria-pressed','false');$('pDay').setAttribute('aria-pressed','false');$('pYear').textContent='Play year';$('pDay').textContent='Play day';if(was===which)return;
+  mode=which;const b=$(which==='year'?'pYear':'pDay');b.setAttribute('aria-pressed','true');b.textContent='Pause';
+  timer=setInterval(()=>{if(which==='year'){const d=$('day');d.value=(+d.value%365)+1}else{const t=$('time');t.value=((+t.value+.05)%24).toFixed(2)}render()},slow?400:(which==='year'?70:45))}
+$('pYear').onclick=()=>play('year');$('pDay').onclick=()=>play('day');
+const ro=new ResizeObserver(render);['f1','f2','f3','decChart','eotChart','anaChart'].forEach(id=>ro.observe($(id)));
+new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+render();
+}
+</script>
+</body>
+</html>

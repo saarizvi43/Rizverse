@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NREL SPA Explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for a data scientist and a renewable-energy engineer; exact, calm
+   IDEA an almanac worksheet: each line of the NREL report filled in by hand, with the source of every number noted in the margin
+   PICTURE the chain from clock to sky as seven stations, beside an error budget showing how far each correction moves the sun
+   COLOUR white ground, ink, sun gold for the result, sky blue for geometry, coral for corrections
+   TYPE Sora display + Inter text + JetBrains Mono for the worked numbers
+   LAYOUT inputs panel, result strip, chain + budget side by side, then the 14 worked steps, parameter table, atmosphere aside */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1117);--ink:light-dark(#13161d,#e8ebf2);--mut:light-dark(#5a6171,#9aa3b6);--line:light-dark(#e1e4eb,#272d3a);--panel:light-dark(#f5f6f9,#161b25);--sun:#f2a20f;--sky:light-dark(#2f7fd0,#5aa2ec);--cor:light-dark(#d9542f,#ff8a66);--vio:light-dark(#6b5fd3,#a59cf2);--ok:light-dark(#1d8a5e,#4fd19b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,46px);max-width:22ch;text-wrap:balance}
+h2{font-size:clamp(23px,2.6vw,30px);margin:0 0 6px}
+h3{font-size:17px;margin:0 0 4px}
+.lede{color:var(--mut);max-width:72ch;margin:10px 0 0}
+.sec{border-top:1px solid var(--line)}
+.prose{max-width:74ch}.prose p{margin:8px 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15.5em),1fr));gap:14px 18px}
+.grp{display:flex;flex-direction:column;gap:8px}
+.grp>b{font:600 13px Inter,sans-serif;color:var(--mut)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(7.4em,9em);gap:8px;align-items:center;font-size:14px}
+.f span{color:var(--ink)}
+.f small{display:block;color:var(--mut);font-size:12.5px;line-height:1.3}
+input[type=number],input[type=date],input[type=time],select{font:15px Inter,sans-serif;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px;width:100%}
+input[type=range]{width:100%;accent-color:var(--sun);height:28px}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;min-height:36px}
+.chk input{width:18px;height:18px;accent-color:var(--sun)}
+button{font:600 14px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:8px 14px;min-height:40px;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-top:16px}
+.n{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.n span{display:block;font-size:13px;color:var(--mut)}
+.n strong{font:600 clamp(20px,2.4vw,27px) Sora,sans-serif;white-space:nowrap}
+.badge{display:inline-block;font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin:6px 6px 0 0}
+.badge.ok{border-color:var(--ok);color:var(--ok)}.badge.bad{border-color:var(--cor);color:var(--cor)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr));gap:12px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;scroll-margin-top:16px}
+.card .why{margin:2px 0 8px;font-size:14.5px;color:var(--mut)}
+.card .src{font-size:12.5px;color:var(--mut);margin-top:8px}
+.card .src b{color:var(--ink);font-weight:600}
+.num{display:inline-block;min-width:1.6em;height:1.6em;line-height:1.6em;text-align:center;border-radius:50%;background:var(--ink);color:var(--bg);font:600 12px Inter;margin-right:8px;vertical-align:1px}
+.eq{font:13.5px/1.75 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.eq b{color:var(--cor);font-weight:600}.eq .k{color:var(--mut)}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px Inter,sans-serif;fill:var(--mut)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:13px}
+td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+.small{font-size:13px;color:var(--mut)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut);font-size:12.5px}.stack td.r{text-align:left}}
+
+.f.fb{grid-template-columns:minmax(0,1fr)}
+.grp.wide{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 22px}
+.grp.wide>b{width:100%}
+.grp.wide .f{min-width:16em}
+
+.chain{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin-top:6px}
+.st{position:relative;padding:28px 8px 8px;text-align:center;cursor:pointer;border-radius:10px}
+.st:hover{background:var(--panel)}
+.st::before{content:"";position:absolute;top:13px;left:0;right:0;height:3px;background:var(--sky)}
+.st:first-child::before{left:50%}.st:last-child::before{right:50%}
+.st::after{content:"";position:absolute;top:7px;left:50%;width:15px;height:15px;margin-left:-7.5px;border-radius:50%;background:var(--bg);border:3px solid var(--sky)}
+.st.end::after{background:var(--sun);border-color:var(--sun)}
+.st b{display:block;font:600 14px Sora,sans-serif}
+.st span{display:block;font-size:12.5px;color:var(--mut);line-height:1.35}
+.st code{display:block;font:600 13px "JetBrains Mono",monospace;color:var(--ink);margin-top:4px;white-space:nowrap}
+.bud{display:grid;gap:7px;margin-top:8px}
+.br{display:grid;grid-template-columns:minmax(0,12.5em) minmax(0,1fr) 5.6em;gap:10px;align-items:center;font-size:13.5px}
+.bar{position:relative;height:16px;background:color-mix(in srgb,var(--line) 60%,transparent);border-radius:4px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--cor)}
+.bar i.g{background:var(--sky)}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scale{position:relative;height:34px;margin-left:calc(12.5em + 10px);margin-right:calc(5.6em + 10px)}
+.scale span{position:absolute;top:0;transform:translateX(-50%);font-size:11.5px;color:var(--mut);white-space:nowrap}
+.scale i{position:absolute;top:16px;width:1px;height:8px;background:var(--mut)}
+.refl{position:absolute;top:-6px;bottom:-6px;width:0;border-left:1.5px dashed var(--vio)}
+@media(max-width:860px){.chain{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:6px}.st:nth-child(4)::before{right:50%}.st:nth-child(5)::before{left:50%}}
+@media(max-width:520px){.chain{grid-template-columns:repeat(2,minmax(0,1fr))}.st::before{left:0!important;right:0!important}.br{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 4.8em}.scale{margin-left:calc(8.5em + 10px);margin-right:calc(4.8em + 10px)}}
+</style>
+</head>
+<body>
+<div style="font:600 14px Inter,system-ui,sans-serif;padding:10px 16px;background:#00463c;"><a href="../index.html#map" style="color:#e6f5c8;text-decoration:none;margin-right:18px">← Solar learning map</a><a href="../../index.html" style="color:#e6f5c8;text-decoration:none">Rizverse</a></div>
+
+<header class="band"><div class="wrap">
+  <h1>NREL's Solar Position Algorithm, one line at a time</h1>
+  <p class="lede">Reda and Andreas (2004) compute where the sun is to about ±0.0003° for any year from −2000 to 6000. This page runs the full algorithm in your browser, shows every intermediate number, and says where each input and constant comes from. Change an input, switch a correction off, and see how far the sun moves.</p>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="panel">
+    <div class="ctrl">
+      <div class="grp"><b>When</b>
+        <label class="f fb"><span>Date</span><input type="date" id="date"></label>
+        <label class="f fb"><span>Local clock time</span><input type="time" id="time" step="1"></label>
+        <label class="f"><span>UTC offset, h<small>time zone, no daylight saving</small></span><input type="number" id="tz" step="0.5"></label>
+      </div>
+      <div class="grp"><b>Where</b>
+        <label class="f fb"><span>Site</span><select id="site"><option value="ref">Golden, CO (NREL test)</option><option value="riy">Riyadh</option><option value="ber">Berlin</option><option value="sev">Seville (PS10)</option><option value="xia">Xi'an</option><option value="cus">Custom</option></select></label>
+        <label class="f"><span>Latitude, °<small>north positive, WGS84</small></span><input type="number" id="lat" step="0.000001"></label>
+        <label class="f"><span>Longitude, °<small>east positive</small></span><input type="number" id="lon" step="0.000001"></label>
+        <label class="f"><span>Elevation, m</span><input type="number" id="elev" step="0.01"></label>
+      </div>
+      <div class="grp"><b>Earth's rotation</b>
+        <label class="f"><span>ΔT = TT − UT, s<small id="dtHint"></small></span><input type="number" id="dT" step="0.1"></label>
+        <label class="f"><span>ΔUT1 = UT1 − UTC, s<small>IERS Bulletin A, always within ±0.9 s</small></span><input type="number" id="dut1" step="0.01" min="-0.9" max="0.9"></label>
+      </div>
+      <div class="grp"><b>Atmosphere (refraction only)</b>
+        <label class="f"><span>Pressure, mbar<small id="pHint"></small></span><input type="number" id="P" step="1"></label>
+        <label class="f"><span>Temperature, °C<small>annual mean at the site</small></span><input type="number" id="Tc" step="0.5"></label>
+        <label class="f"><span>Refraction at horizon, °<small>for sunrise and sunset</small></span><input type="number" id="ar" step="0.0001"></label>
+      </div>
+      <div class="grp wide"><b>Switch off a correction</b>
+        <label class="chk"><input type="checkbox" id="xNut">No nutation (steps 4–5)</label>
+        <label class="chk"><input type="checkbox" id="xAbb">No aberration (step 6)</label>
+        <label class="chk"><input type="checkbox" id="xPar">No parallax (step 10)</label>
+        <label class="chk"><input type="checkbox" id="xRef">No refraction (step 12)</label>
+        <label class="f"><span>VSOP87 terms kept<small id="vsV"></small></span><input type="range" id="vs" min="2" max="100" value="100"></label>
+      </div>
+    </div>
+    <div class="tools"><button class="main" id="reset">Reset to NREL's reference case</button><button id="now">Now, at this site</button><button id="pfe">Pressure from elevation</button><span id="check"></span></div>
+  </div>
+  <div class="res">
+    <div class="n"><span>Topocentric zenith θ</span><strong id="oZ"></strong></div>
+    <div class="n"><span>Azimuth Φ, from north</span><strong id="oA"></strong></div>
+    <div class="n"><span>Elevation e, with refraction</span><strong id="oE"></strong></div>
+    <div class="n"><span>Declination δ′</span><strong id="oD"></strong></div>
+    <div class="n"><span>Equation of time</span><strong id="oT"></strong></div>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>From the clock to the sky in seven stations</h2>
+  <p class="prose" style="margin:4px 0 0;color:var(--mut)">Click a station to jump to its worked step.</p>
+  <div class="chain" id="chain"></div>
+  <div class="two" style="margin-top:26px">
+    <div>
+      <h3>Error budget: how far each effect moves the sun</h3>
+      <p class="small" style="margin:2px 0 6px">Angle between the full SPA sun and the sun with one effect removed or one input wrong, for the date and site above. Log scale, in arcseconds (3600″ = 1°). Dashed lines: accuracy targets.</p>
+      <div class="scale" id="scale"></div>
+      <div class="bud" id="bud"></div>
+    </div>
+    <div>
+      <h3>Refraction lifts the low sun</h3>
+      <p class="small" style="margin:2px 0 6px">SPA's refraction Δe against true elevation, for your pressure and temperature (gold) and for 1010 mbar, 10 °C (grey). The dot is now.</p>
+      <div class="fig" id="refFig"><svg aria-label="Refraction against elevation"></svg></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>The fourteen steps, with your numbers</h2>
+  <p class="prose" style="margin:4px 0 0;color:var(--mut)">Step numbers follow the stages of the NREL report (TP-560-34302, revised 2008). Angles in degrees unless marked.</p>
+  <div class="cards" id="steps"></div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>Every parameter and where it comes from</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Parameter</th><th>Typical value</th><th>Where to get it</th><th>If it is wrong by…</th><th>…the sun moves by</th></tr></thead><tbody id="ptab"></tbody></table></div>
+  <details><summary>Fixed constants inside SPA</summary>
+  <div class="scroll"><table class="stack" style="margin-top:8px"><thead><tr><th>Constant</th><th>Value</th><th>Meaning and source</th></tr></thead><tbody>
+    <tr><td data-l="Constant">VSOP87 series</td><td data-l="Value">L: 129 terms, B: 7, R: 59</td><td data-l="Meaning">Earth's heliocentric longitude, latitude and distance as sums of A·cos(B + C·t). Bretagnon and Francou (1988), Bureau des Longitudes, abridged as in Meeus, <i>Astronomical Algorithms</i>.</td></tr>
+    <tr><td data-l="Constant">Nutation series</td><td data-l="Value">63 terms</td><td data-l="Meaning">IAU 1980 theory of nutation (Wahr): the wobble of Earth's axis, driven mostly by the Moon's node with an 18.6-year period.</td></tr>
+    <tr><td data-l="Constant">Mean obliquity polynomial</td><td data-l="Value">84381.448″ − 4680.93″U − …</td><td data-l="Meaning">Laskar (1986), U = 10 000-year units from J2000. Valid for ±10 000 years.</td></tr>
+    <tr><td data-l="Constant">Constant of aberration</td><td data-l="Value">20.4898″</td><td data-l="Meaning">Earth's orbital speed divided by the speed of light, about 30 km/s ÷ 300 000 km/s.</td></tr>
+    <tr><td data-l="Constant">Solar horizontal parallax</td><td data-l="Value">8.794″</td><td data-l="Meaning">Angle Earth's equatorial radius subtends seen from the sun at 1 AU.</td></tr>
+    <tr><td data-l="Constant">Earth shape</td><td data-l="Value">a = 6 378 140 m, b/a = 0.99664719</td><td data-l="Meaning">IAU 1976 ellipsoid: equatorial radius and polar flattening, used for parallax.</td></tr>
+    <tr><td data-l="Constant">Sidereal rate</td><td data-l="Value">360.98564736629°/day</td><td data-l="Meaning">Earth turns once relative to the stars every 23 h 56 min 4 s; IAU 1982 Greenwich sidereal time.</td></tr>
+    <tr><td data-l="Constant">Refraction model</td><td data-l="Value">1.02 / (60 tan(e + 10.3/(e + 5.11)))</td><td data-l="Meaning">Sæmundsson's (1986) formula in arcminutes at 1010 mbar and 10 °C, scaled by pressure and temperature.</td></tr>
+  </tbody></table></div></details>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>What about atmospheric turbidity?</h2>
+  <div class="two">
+    <div class="prose">
+      <p><b>Turbidity is not an SPA input.</b> SPA answers a geometric question: which direction does sunlight arrive from. The atmosphere changes that direction only by bending the rays, and bending depends on the air's density, so SPA needs just pressure and temperature.</p>
+      <p>Turbidity describes how much the air <i>dims</i> the beam: aerosols, dust and water vapour scatter and absorb light without measurably bending it. It belongs to the next model in the chain, the clear-sky irradiance model, which takes SPA's zenith angle as an input.</p>
+      <p>The Linke turbidity factor T<sub>L</sub> counts how many clean, dry atmospheres would dim the beam as much as the real one. It is not measured directly: it is derived from direct-normal irradiance measurements or from aerosol optical depth (AERONET sun photometers, satellite retrievals), and solar models read it from monthly climatologies such as SoDa / Meteonorm (Remund et al., 2003). Clean mountain air is near 2; dusty desert air such as Riyadh's often runs 4–6.</p>
+      <p>Move T<sub>L</sub> on the right: DNI changes, the sun's position does not.</p>
+    </div>
+    <div class="panel">
+      <label class="f"><span>Linke turbidity T<sub>L</sub><small id="tlV"></small></span><input type="range" id="tl" min="1.5" max="7.5" step="0.1" value="3"></label>
+      <div class="res" style="margin-top:10px">
+        <div class="n"><span>Air mass, Kasten–Young</span><strong id="tAM"></strong></div>
+        <div class="n"><span>Clear-sky DNI, Ineichen–Perez</span><strong id="tDNI"></strong></div>
+        <div class="n"><span>Sun zenith, unchanged</span><strong id="tZ"></strong></div>
+      </div>
+      <div class="eq" id="tEq" style="margin-top:10px"></div>
+      <p class="small" style="margin:8px 0 0">Ineichen and Perez (2002) beam formula as implemented in pvlib, extraterrestrial DNI 1361 W/m² scaled for Earth–sun distance R from step 2.</p>
+    </div>
+  </div>
+</div></section>
+
+<footer class="band sec"><div class="wrap small">
+  <p>References: I. Reda and A. Andreas, "Solar position algorithm for solar radiation applications", Solar Energy 76 (2004) 577–589, and NREL/TP-560-34302 (revised 2008). J. Meeus, <i>Astronomical Algorithms</i>, 2nd ed., 1998. Coefficient tables taken from pvlib's implementation; this page reproduces NREL's published test case (zenith 50.11162°, azimuth 194.34024°) and agrees with pvlib to about 10⁻⁷°.</p>
+</div></footer>
+
+<script>
+const SPA_T={"L0":[[175347046.0,0.0,0.0],[3341656.0,4.6692568,6283.07585],[34894.0,4.6261,12566.1517],[3497.0,2.7441,5753.3849],[3418.0,2.8289,3.5231],[3136.0,3.6277,77713.7715],[2676.0,4.4181,7860.4194],[2343.0,6.1352,3930.2097],[1324.0,0.7425,11506.7698],[1273.0,2.0371,529.691],[1199.0,1.1096,1577.3435],[990.0,5.233,5884.927],[902.0,2.045,26.298],[857.0,3.508,398.149],[780.0,1.179,5223.694],[753.0,2.533,5507.553],[505.0,4.583,18849.228],[492.0,4.205,775.523],[357.0,2.92,0.067],[317.0,5.849,11790.629],[284.0,1.899,796.298],[271.0,0.315,10977.079],[243.0,0.345,5486.778],[206.0,4.806,2544.314],[205.0,1.869,5573.143],[202.0,2.458,6069.777],[156.0,0.833,213.299],[132.0,3.411,2942.463],[126.0,1.083,20.775],[115.0,0.645,0.98],[103.0,0.636,4694.003],[102.0,0.976,15720.839],[102.0,4.267,7.114],[99.0,6.21,2146.17],[98.0,0.68,155.42],[86.0,5.98,161000.69],[85.0,1.3,6275.96],[85.0,3.67,71430.7],[80.0,1.81,17260.15],[79.0,3.04,12036.46],[75.0,1.76,5088.63],[74.0,3.5,3154.69],[74.0,4.68,801.82],[70.0,0.83,9437.76],[62.0,3.98,8827.39],[61.0,1.82,7084.9],[57.0,2.78,6286.6],[56.0,4.39,14143.5],[56.0,3.47,6279.55],[52.0,0.19,12139.55],[52.0,1.33,1748.02],[51.0,0.28,5856.48],[49.0,0.49,1194.45],[41.0,5.37,8429.24],[41.0,2.4,19651.05],[39.0,6.17,10447.39],[37.0,6.04,10213.29],[37.0,2.57,1059.38],[36.0,1.71,2352.87],[36.0,1.78,6812.77],[33.0,0.59,17789.85],[30.0,0.44,83996.85],[30.0,2.74,1349.87],[25.0,3.16,4690.48]],"L1":[[628331966747.0,0.0,0.0],[206059.0,2.678235,6283.07585],[4303.0,2.6351,12566.1517],[425.0,1.59,3.523],[119.0,5.796,26.298],[109.0,2.966,1577.344],[93.0,2.59,18849.23],[72.0,1.14,529.69],[68.0,1.87,398.15],[67.0,4.41,5507.55],[59.0,2.89,5223.69],[56.0,2.17,155.42],[45.0,0.4,796.3],[36.0,0.47,775.52],[29.0,2.65,7.11],[21.0,5.34,0.98],[19.0,1.85,5486.78],[19.0,4.97,213.3],[17.0,2.99,6275.96],[16.0,0.03,2544.31],[16.0,1.43,2146.17],[15.0,1.21,10977.08],[12.0,2.83,1748.02],[12.0,3.26,5088.63],[12.0,5.27,1194.45],[12.0,2.08,4694.0],[11.0,0.77,553.57],[10.0,1.3,6286.6],[10.0,4.24,1349.87],[9.0,2.7,242.73],[9.0,5.64,951.72],[8.0,5.3,2352.87],[6.0,2.65,9437.76],[6.0,4.67,4690.48]],"L2":[[52919.0,0.0,0.0],[8720.0,1.0721,6283.0758],[309.0,0.867,12566.152],[27.0,0.05,3.52],[16.0,5.19,26.3],[16.0,3.68,155.42],[10.0,0.76,18849.23],[9.0,2.06,77713.77],[7.0,0.83,775.52],[5.0,4.66,1577.34],[4.0,1.03,7.11],[4.0,3.44,5573.14],[3.0,5.14,796.3],[3.0,6.05,5507.55],[3.0,1.19,242.73],[3.0,6.12,529.69],[3.0,0.31,398.15],[3.0,2.28,553.57],[2.0,4.38,5223.69],[2.0,3.75,0.98]],"L3":[[289.0,5.844,6283.076],[35.0,0.0,0.0],[17.0,5.49,12566.15],[3.0,5.2,155.42],[1.0,4.72,3.52],[1.0,5.3,18849.23],[1.0,5.97,242.73]],"L4":[[114.0,3.142,0.0],[8.0,4.13,6283.08],[1.0,3.84,12566.15]],"L5":[[1.0,3.14,0.0]],"B0":[[280.0,3.199,84334.662],[102.0,5.422,5507.553],[80.0,3.88,5223.69],[44.0,3.7,2352.87],[32.0,4.0,1577.34]],"B1":[[9.0,3.9,5507.55],[6.0,1.73,5223.69]],"R0":[[100013989.0,0.0,0.0],[1670700.0,3.0984635,6283.07585],[13956.0,3.05525,12566.1517],[3084.0,5.1985,77713.7715],[1628.0,1.1739,5753.3849],[1576.0,2.8469,7860.4194],[925.0,5.453,11506.77],[542.0,4.564,3930.21],[472.0,3.661,5884.927],[346.0,0.964,5507.553],[329.0,5.9,5223.694],[307.0,0.299,5573.143],[243.0,4.273,11790.629],[212.0,5.847,1577.344],[186.0,5.022,10977.079],[175.0,3.012,18849.228],[110.0,5.055,5486.778],[98.0,0.89,6069.78],[86.0,5.69,15720.84],[86.0,1.27,161000.69],[65.0,0.27,17260.15],[63.0,0.92,529.69],[57.0,2.01,83996.85],[56.0,5.24,71430.7],[49.0,3.25,2544.31],[47.0,2.58,775.52],[45.0,5.54,9437.76],[43.0,6.01,6275.96],[39.0,5.36,4694.0],[38.0,2.39,8827.39],[37.0,0.83,19651.05],[37.0,4.9,12139.55],[36.0,1.67,12036.46],[35.0,1.84,2942.46],[33.0,0.24,7084.9],[32.0,0.18,5088.63],[32.0,1.78,398.15],[28.0,1.21,6286.6],[28.0,1.9,6279.55],[26.0,4.59,10447.39]],"R1":[[103019.0,1.10749,6283.07585],[1721.0,1.0644,12566.1517],[702.0,3.142,0.0],[32.0,1.02,18849.23],[31.0,2.84,5507.55],[25.0,1.32,5223.69],[18.0,1.42,1577.34],[10.0,5.91,10977.08],[9.0,1.42,6275.96],[9.0,0.27,5486.78]],"R2":[[4359.0,5.7846,6283.0758],[124.0,5.579,12566.152],[12.0,3.14,0.0],[9.0,3.63,77713.77],[6.0,1.87,5573.14],[3.0,5.47,18849.23]],"R3":[[145.0,4.273,6283.076],[7.0,3.92,12566.15]],"R4":[[4.0,2.56,6283.08]],"NA":[[-171996.0,-174.2,92025.0,8.9],[-13187.0,-1.6,5736.0,-3.1],[-2274.0,-0.2,977.0,-0.5],[2062.0,0.2,-895.0,0.5],[1426.0,-3.4,54.0,-0.1],[712.0,0.1,-7.0,0.0],[-517.0,1.2,224.0,-0.6],[-386.0,-0.4,200.0,0.0],[-301.0,0.0,129.0,-0.1],[217.0,-0.5,-95.0,0.3],[-158.0,0.0,0.0,0.0],[129.0,0.1,-70.0,0.0],[123.0,0.0,-53.0,0.0],[63.0,0.0,0.0,0.0],[63.0,0.1,-33.0,0.0],[-59.0,0.0,26.0,0.0],[-58.0,-0.1,32.0,0.0],[-51.0,0.0,27.0,0.0],[48.0,0.0,0.0,0.0],[46.0,0.0,-24.0,0.0],[-38.0,0.0,16.0,0.0],[-31.0,0.0,13.0,0.0],[29.0,0.0,0.0,0.0],[29.0,0.0,-12.0,0.0],[26.0,0.0,0.0,0.0],[-22.0,0.0,0.0,0.0],[21.0,0.0,-10.0,0.0],[17.0,-0.1,0.0,0.0],[16.0,0.0,-8.0,0.0],[-16.0,0.1,7.0,0.0],[-15.0,0.0,9.0,0.0],[-13.0,0.0,7.0,0.0],[-12.0,0.0,6.0,0.0],[11.0,0.0,0.0,0.0],[-10.0,0.0,5.0,0.0],[-8.0,0.0,3.0,0.0],[7.0,0.0,-3.0,0.0],[-7.0,0.0,0.0,0.0],[-7.0,0.0,3.0,0.0],[-7.0,0.0,3.0,0.0],[6.0,0.0,0.0,0.0],[6.0,0.0,-3.0,0.0],[6.0,0.0,-3.0,0.0],[-6.0,0.0,3.0,0.0],[-6.0,0.0,3.0,0.0],[5.0,0.0,0.0,0.0],[-5.0,0.0,3.0,0.0],[-5.0,0.0,3.0,0.0],[-5.0,0.0,3.0,0.0],[4.0,0.0,0.0,0.0],[4.0,0.0,0.0,0.0],[4.0,0.0,0.0,0.0],[-4.0,0.0,0.0,0.0],[-4.0,0.0,0.0,0.0],[-4.0,0.0,0.0,0.0],[3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0],[-3.0,0.0,0.0,0.0]],"NY":[[0,0,0,0,1],[-2,0,0,2,2],[0,0,0,2,2],[0,0,0,0,2],[0,1,0,0,0],[0,0,1,0,0],[-2,1,0,2,2],[0,0,0,2,1],[0,0,1,2,2],[-2,-1,0,2,2],[-2,0,1,0,0],[-2,0,0,2,1],[0,0,-1,2,2],[2,0,0,0,0],[0,0,1,0,1],[2,0,-1,2,2],[0,0,-1,0,1],[0,0,1,2,1],[-2,0,2,0,0],[0,0,-2,2,1],[2,0,0,2,2],[0,0,2,2,2],[0,0,2,0,0],[-2,0,1,2,2],[0,0,0,2,0],[-2,0,0,2,0],[0,0,-1,2,1],[0,2,0,0,0],[2,0,-1,0,1],[-2,2,0,2,2],[0,1,0,0,1],[-2,0,1,0,1],[0,-1,0,0,1],[0,0,2,-2,0],[2,0,-1,2,1],[2,0,1,2,2],[0,1,0,2,2],[-2,1,1,0,0],[0,-1,0,2,2],[2,0,0,2,1],[2,0,1,0,0],[-2,0,2,2,2],[-2,0,1,2,1],[2,0,-2,0,1],[2,0,0,0,1],[0,-1,1,0,0],[-2,-1,0,2,1],[-2,0,0,0,1],[0,0,2,2,1],[-2,0,2,0,1],[-2,1,0,2,1],[0,0,1,-2,0],[-1,0,1,0,0],[-2,1,0,0,0],[1,0,0,0,0],[0,0,1,2,0],[0,0,-2,2,2],[-1,-1,1,0,0],[0,1,1,0,0],[0,-1,1,2,2],[2,-1,-1,2,2],[0,0,3,2,2],[2,-1,0,2,2]]};
+const SunPos=(()=>{
+const D=Math.PI/180,mod=(x,m)=>((x%m)+m)%m,lim360=x=>mod(x,360);
+function deltaTpoly(y){if(y<1941){const t=y-1920;return 21.20+0.84493*t-0.076100*t*t+0.0020936*t**3}if(y<1961){const t=y-1950;return 29.07+0.407*t-t*t/233+t**3/2547}if(y<1986){const t=y-1975;return 45.45+1.067*t-t*t/260-t**3/718}const t=y-2000;if(y<2005)return 63.86+0.3345*t-0.060374*t*t+0.0017275*t**3+0.000651814*t**4+0.00002373599*t**5;if(y<2050)return 62.92+0.32217*t+0.005589*t*t;if(y<2150)return -20+32*((y-1820)/100)**2-0.5628*(2150-y);return -20+32*((y-1820)/100)**2}
+function julianDay(Y,M,Dd,hUT){let y=Y,m=M;if(m<3){y-=1;m+=12}const dd=Dd+hUT/24;let jd=Math.trunc(365.25*(y+4716))+Math.trunc(30.6001*(m+1))+dd-1524.5;if(jd>2299160){const A=Math.trunc(y/100);jd+=2-A+Math.trunc(A/4)}return jd}
+function series(tab,x,frac){let s=0;const n=frac==null?tab.length:Math.max(1,Math.ceil(tab.length*frac));for(let i=0;i<n;i++){const [a,b,c]=tab[i];s+=a*Math.cos(b+c*x)}return s}
+function poly(arr,x){let s=0,p=1;for(const v of arr){s+=v*p;p*=x}return s}
+/* ---------- NREL SPA (Reda & Andreas 2004/2008) ---------- */
+function spa(o){const T=SPA_T,r={};
+ r.jd=julianDay(o.year,o.month,o.day,o.hour-o.tz+o.dut1/3600);
+ r.jde=r.jd+o.deltaT/86400;r.jc=(r.jd-2451545)/36525;r.jce=(r.jde-2451545)/36525;r.jme=r.jce/10;const J=r.jme;
+ r.Lterms=[T.L0,T.L1,T.L2,T.L3,T.L4,T.L5].map(t=>series(t,J,o.vsop));r.L=lim360(poly(r.Lterms,J)/1e8/D);
+ r.Bterms=[T.B0,T.B1].map(t=>series(t,J,o.vsop));r.B=poly(r.Bterms,J)/1e8/D;
+ r.Rterms=[T.R0,T.R1,T.R2,T.R3,T.R4].map(t=>series(t,J,o.vsop));r.R=poly(r.Rterms,J)/1e8;
+ r.Theta=lim360(r.L+180);r.beta=-r.B;
+ const c=r.jce;r.X=[297.85036+445267.111480*c-0.0019142*c*c+c**3/189474,357.52772+35999.050340*c-0.0001603*c*c-c**3/300000,134.96298+477198.867398*c+0.0086972*c*c+c**3/56250,93.27191+483202.017538*c-0.0036825*c*c+c**3/327270,125.04452-1934.136261*c+0.0020708*c*c+c**3/450000];
+ let dpsi=0,deps=0;for(let i=0;i<T.NA.length;i++){const Y=T.NY[i];let arg=0;for(let j=0;j<5;j++)arg+=r.X[j]*Y[j];arg*=D;const [a,b,cc,d]=T.NA[i];dpsi+=(a+b*c)*Math.sin(arg);deps+=(cc+d*c)*Math.cos(arg)}
+ r.dpsi=o.noNut?0:dpsi/36e6;r.deps=o.noNut?0:deps/36e6;const U=J/10;
+ r.eps0=poly([84381.448,-4680.93,-1.55,1999.25,-51.38,-249.67,-39.05,7.12,27.87,5.79,2.45],U);r.eps=r.eps0/3600+r.deps;
+ r.dtau=o.noAbb?0:-20.4898/(3600*r.R);r.lambda=r.Theta+r.dpsi+r.dtau;
+ r.nu0=lim360(280.46061837+360.98564736629*(r.jd-2451545)+0.000387933*r.jc*r.jc-r.jc**3/38710000);r.nu=r.nu0+r.dpsi*Math.cos(r.eps*D);
+ const l=r.lambda*D,e=r.eps*D,b=r.beta*D;r.alpha=lim360(Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l))/D);r.delta=Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l))/D;
+ r.H=lim360(r.nu+o.lon-r.alpha);r.xi=o.noPar?0:8.794/(3600*r.R);const ph=o.lat*D;
+ r.u=Math.atan(0.99664719*Math.tan(ph));r.x=Math.cos(r.u)+o.elev/6378140*Math.cos(ph);r.y=0.99664719*Math.sin(r.u)+o.elev/6378140*Math.sin(ph);
+ const xi=r.xi*D,H=r.H*D,dl=r.delta*D;r.dalpha=Math.atan2(-r.x*Math.sin(xi)*Math.sin(H),Math.cos(dl)-r.x*Math.sin(xi)*Math.cos(H))/D;
+ r.alphap=r.alpha+r.dalpha;r.deltap=Math.atan2((Math.sin(dl)-r.y*Math.sin(xi))*Math.cos(r.dalpha*D),Math.cos(dl)-r.x*Math.sin(xi)*Math.cos(H))/D;r.Hp=r.H-r.dalpha;
+ const dp=r.deltap*D,Hp=r.Hp*D;r.e0=Math.asin(Math.sin(ph)*Math.sin(dp)+Math.cos(ph)*Math.cos(dp)*Math.cos(Hp))/D;
+ r.de=(!o.noRef&&r.e0>=-1*(0.26667+o.atmosRefract))?(o.pressure/1010)*(283/(273+o.temp))*1.02/(60*Math.tan((r.e0+10.3/(r.e0+5.11))*D)):0;
+ r.e=r.e0+r.de;r.zenith=90-r.e;r.Gamma=lim360(Math.atan2(Math.sin(Hp),Math.cos(Hp)*Math.sin(ph)-Math.tan(dp)*Math.cos(ph))/D);r.azimuth=lim360(r.Gamma+180);
+ const M=lim360(280.4664567+360007.6982779*J+0.03032028*J*J+J**3/49931-J**4/15300-J**5/2000000);r.M=M;let E=4*(M-0.0057183-r.alpha+r.dpsi*Math.cos(e));if(E>20)E-=1440;if(E<-20)E+=1440;r.eot=E;
+ return r}
+/* ---------- Grena 2012, algorithms 1..5 ---------- */
+function grena(o,k){const r={k};let y=o.year,m=o.month;if(m<=2){m+=12;y-=1}const h=o.hour-o.tz;
+ r.t=Math.trunc(365.25*(y-2000))+Math.trunc(30.6001*(m+1))-Math.trunc(0.01*y)+o.day+h/24-21958;r.te=r.t+1.1574e-5*o.deltaT;const te=r.te,t=r.t,th=o.lon*D,ph=o.lat*D,PI=Math.PI;let a,d,H;
+ if(k<=2){const w=0.017202786,s1=Math.sin(w*te),c1=Math.cos(w*te),s2=2*s1*c1,c2=(c1+s1)*(c1-s1);
+  if(k===1){a=-1.38880+1.72027920e-2*te+3.199e-2*s1-2.65e-3*c1+4.050e-2*s2+1.525e-2*c2;d=6.57e-3+7.347e-2*s1-3.9919e-1*c1+7.3e-4*s2-6.60e-3*c2}
+  else{const s3=s2*c1+c2*s1,c3=c2*c1-s2*s1,s4=2*s2*c2,c4=(c2+s2)*(c2-s2);a=-1.38880+1.72027920e-2*te+3.199e-2*s1-2.65e-3*c1+4.050e-2*s2+1.525e-2*c2+1.33e-3*s3+3.8e-4*c3+7.3e-4*s4+6.2e-4*c4;d=6.57e-3+7.347e-2*s1-3.9919e-1*c1+7.3e-4*s2-6.60e-3*c2+1.50e-3*s3-2.58e-3*c3+6e-5*s4-1.3e-4*c4}
+  a=mod(a,2*PI);H=1.75283+6.3003881*t+th-a;r.formula='harmonic'}
+ else{const wa=0.0172019715;let lam,eps,dl=0;
+  if(k===3){lam=-1.388803+1.720279216e-2*te+3.3366e-2*Math.sin(wa*te-0.06172)+3.53e-4*Math.sin(2*wa*te-0.1163);eps=4.089567e-1-6.19e-9*te}
+  else{let L;if(k===4){L=1.752790+1.720279216e-2*te+3.3366e-2*Math.sin(wa*te-0.06172)+3.53e-4*Math.sin(2*wa*te-0.1163)}
+   else{const s1=Math.sin(wa*te),c1=Math.cos(wa*te),s2=2*s1*c1,c2=(c1+s1)*(c1-s1),s3=s2*c1+c2*s1,c3=c2*c1-s2*s1;
+    const A=[3.33024e-2,3.512e-4,5.2e-6],B=[-2.0582e-3,-4.07e-5,-9e-7],W=[1.49e-3,4.31e-3,1.076e-2,1.575e-2,2.152e-2,3.152e-2,2.1277e-1],Dd=[1.27e-5,1.21e-5,2.33e-5,3.49e-5,2.67e-5,1.28e-5,3.14e-5],F=[-2.337,3.065,-1.533,-2.358,0.074,1.547,-0.488];
+    L=1.7527901+1.7202792159e-2*te+A[0]*s1+A[1]*s2+A[2]*s3+B[0]*c1+B[1]*c2+B[2]*c3+(-8.23e-5)*s1*Math.sin(2.92e-5*te);for(let i=0;i<7;i++)L+=Dd[i]*Math.sin(W[i]*te+F[i])}
+   r.L=L;const nu=9.282e-4*te-0.8;r.nu=nu;dl=8.34e-5*Math.sin(nu);lam=L+PI+dl;eps=4.089567e-1-6.19e-9*te+4.46e-5*Math.cos(nu)}
+  r.lambda=lam;r.eps=eps;r.dl=dl;a=Math.atan2(Math.sin(lam)*Math.cos(eps),Math.cos(lam));if(a<0)a+=2*PI;d=Math.asin(Math.sin(lam)*Math.sin(eps));
+  H=(k===3?1.7528311+6.300388099*t+th-a:1.7528311+6.300388099*t+th-a+0.92*dl);r.formula='ecliptic'}
+ H=mod(H+PI,2*PI)-PI;r.alpha=a/D;r.delta=d/D;r.H=H/D;
+ const e0=Math.asin(Math.sin(ph)*Math.sin(d)+Math.cos(ph)*Math.cos(d)*Math.cos(H)),dpe=-4.26e-5*Math.cos(e0),ep=e0+dpe;
+ const G=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(ph)-Math.tan(d)*Math.cos(ph));
+ const Patm=o.pressure/1013.25,dre=ep>0?0.08422*Patm/((273+o.temp)*Math.tan(ep+0.003138/(ep+0.08919))):0;
+ r.e0=e0/D;r.dpe=dpe/D;r.ep=ep/D;r.dre=dre/D;r.e=(ep+dre)/D;r.zenith=90-r.e;r.Gamma=G/D;r.azimuth=lim360(G/D+180);return r}
+/* ---------- PSA 2001 / PSA+ 2020 (Blanco et al.) ---------- */
+const PSA_P={2020:[2.267127827,-9.300339267e-4,4.895036035,1.720279602e-2,6.239468336,1.720200135e-2,3.338320972e-2,3.497596876e-4,-1.544353226e-4,-8.689729360e-6,4.090904909e-1,-6.213605399e-9,4.418094944e-5,6.697096103,6.570984737e-2],
+ 2001:[2.1429,-0.0010394594,4.8950630,0.017202791698,6.2400600,0.0172019699,0.03341607,0.00034894,-0.0001134,-0.0000203,0.4090928,-6.2140e-09,0.0000396,6.6974243242,0.0657098283]};
+function psa(o,set){const p=PSA_P[set],r={set};const hUT=o.hour-o.tz;r.jd=julianDay(o.year,o.month,o.day,hUT);r.n=r.jd-2451545;const n=r.n;
+ r.Omega=p[0]+p[1]*n;r.Lm=p[2]+p[3]*n;r.g=p[4]+p[5]*n;r.lambda=r.Lm+p[6]*Math.sin(r.g)+p[7]*Math.sin(2*r.g)+p[8]+p[9]*Math.sin(r.Omega);r.eps=p[10]+p[11]*n+p[12]*Math.cos(r.Omega);
+ let ra=Math.atan2(Math.cos(r.eps)*Math.sin(r.lambda),Math.cos(r.lambda));ra=mod(ra,2*Math.PI);const dd=Math.asin(Math.sin(r.eps)*Math.sin(r.lambda));
+ r.gmst=p[13]+p[14]*n+hUT;r.lmst=(r.gmst*15+o.lon)*D;const w=r.lmst-ra,ph=o.lat*D;
+ let tz=Math.acos(Math.cos(ph)*Math.cos(w)*Math.cos(dd)+Math.sin(dd)*Math.sin(ph));const G=Math.atan2(-Math.sin(w),Math.tan(dd)*Math.cos(ph)-Math.sin(ph)*Math.cos(w));
+ r.zgeo=tz/D;const par=(6371.01/149597890)*Math.sin(tz);tz+=par;r.par=par/D;r.alpha=ra/D;r.delta=dd/D;r.w=w/D;
+ r.e0=90-tz/D;r.zenith=tz/D;r.azimuth=lim360(G/D);r.e=r.e0;return r}
+/* ---------- thesis / Cooper ---------- */
+function cooper(o){const doy=dayOfYear(o.year,o.month,o.day),B=360/365*(doy-81)*D,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B),tc=4*(o.lon-15*o.tz)+eot,lst=o.hour+tc/60,h=15*(lst-12)*D,dl=23.45*Math.sin(B)*D,ph=o.lat*D;
+ const E=-Math.cos(dl)*Math.sin(h),N=Math.sin(dl)*Math.cos(ph)-Math.cos(dl)*Math.sin(ph)*Math.cos(h),Uv=Math.sin(dl)*Math.sin(ph)+Math.cos(dl)*Math.cos(ph)*Math.cos(h);
+ return {e:Math.asin(Uv)/D,zenith:90-Math.asin(Uv)/D,azimuth:lim360(Math.atan2(E,N)/D),delta:dl/D,eot}}
+function dayOfYear(y,m,d){const ml=[31,(y%4===0&&y%100!==0)||y%400===0?29:28,31,30,31,30,31,31,30,31,30,31];let n=d;for(let i=0;i<m-1;i++)n+=ml[i];return n}
+function angSep(z1,a1,z2,a2){const v=(z,a)=>{z*=D;a*=D;return [Math.sin(z)*Math.sin(a),Math.sin(z)*Math.cos(a),Math.cos(z)]},p=v(z1,a1),q=v(z2,a2);return Math.acos(Math.max(-1,Math.min(1,p[0]*q[0]+p[1]*q[1]+p[2]*q[2])))/D}
+return {spa,grena,psa,cooper,julianDay,deltaTpoly,dayOfYear,angSep,PSA_P}})();
+
+
+{
+const $=id=>document.getElementById(id),D=Math.PI/180;
+const SITES={ref:[39.742476,-105.1786,1830.14,-7,11],riy:[24.7136,46.6753,612,3,26],ber:[52.52,13.405,34,1,10],sev:[37.442,-6.25,30,1,19],xia:[34.34,108.94,400,8,14]};
+const REF={date:'2003-10-17',time:'12:30:30',tz:-7,site:'ref',lat:39.742476,lon:-105.1786,elev:1830.14,dT:67,dut1:0,P:820,Tc:11,ar:0.5667};
+const f=(x,d=6)=>(Math.abs(x)<0.5*10**-d?0:x).toFixed(d).replace('-','−'),sg=(x,d=4)=>(x>=0?'+':'−')+Math.abs(x).toFixed(d);
+const arc=x=>{const a=Math.abs(x);return a>=60?(a/60).toFixed(a>=600?0:1)+'′':a>=1?a.toFixed(a>=10?0:1)+'″':a.toFixed(a>=0.1?2:3)+'″'};
+function setInputs(v){for(const k of ['date','time','tz','lat','lon','elev','dT','dut1','P','Tc','ar'])$(k).value=v[k];$('site').value=v.site;['xNut','xAbb','xPar','xRef'].forEach(k=>$(k).checked=false);$('vs').value=100;$('tl').value=3}
+function inputs(){const [Y,M,Dd]=$('date').value.split('-').map(Number),[hh,mm,ss]=($('time').value+':0:0').split(':').map(Number);
+  return {year:Y,month:M,day:Dd,hour:hh+mm/60+(ss||0)/3600,tz:+$('tz').value,lat:+$('lat').value,lon:+$('lon').value,elev:+$('elev').value,deltaT:+$('dT').value,dut1:+$('dut1').value,pressure:+$('P').value,temp:+$('Tc').value,atmosRefract:+$('ar').value,
+   noNut:$('xNut').checked,noAbb:$('xAbb').checked,noPar:$('xPar').checked,noRef:$('xRef').checked,vsop:+$('vs').value/100}}
+const pFromElev=h=>1013.25*Math.pow(1-2.25577e-5*h,5.25588);
+const card=(n,id,t,why,eq,src)=>`<div class="card" id="${id}"><h3><span class="num">${n}</span>${t}</h3><p class="why">${why}</p><div class="eq">${eq}</div><p class="src"><b>Source:</b> ${src}</p></div>`;
+function steps(o,r){const J=r.jme,Lt=r.Lterms.map(x=>x/1e8),c=r.jce;
+ return card(1,'s1','Time in astronomers\' days','Dates are turned into one continuous day count, the Julian Day. Then ΔT moves from clock time (tied to Earth\'s uneven spin) to Terrestrial Time (tied to atomic clocks), which is what the planets follow.',
+ `UT = local time − (${sg(o.tz,1)} h) + ΔUT1 = <b>${f(o.hour-o.tz+o.dut1/3600,5)} h</b>
+JD  = <b>${f(r.jd,6)}</b>   <span class="k">Julian Day (UT)</span>
+JDE = JD + ΔT/86400 = JD + ${o.deltaT}/86400 = <b>${f(r.jde,6)}</b>
+JC  = (JD − 2451545)/36525 = <b>${f(r.jc,9)}</b>
+JCE = (JDE − 2451545)/36525 = <b>${f(r.jce,9)}</b>
+JME = JCE/10 = <b>${f(r.jme,10)}</b>   <span class="k">millennia since J2000</span>`,'calendar arithmetic from Meeus ch. 7; ΔT from IERS/USNO observations or the NASA (Espenak–Meeus) polynomial; ΔUT1 from IERS Bulletin A.')
+ +card(2,'s2','Where Earth is: VSOP87','Earth\'s orbit is not a fixed ellipse: the Moon and planets tug it. VSOP87 writes Earth\'s heliocentric longitude L, latitude B and distance R as sums of many cosine waves, each A·cos(B + C·JME). The first term of L₀ is the whole year; the rest are the perturbations.',
+ `L₀…L₅ = ${Lt.map(x=>f(x,5)).join(', ')}
+L = (L₀ + L₁·JME + … + L₅·JME⁵) → <b>${f(r.L,6)}°</b>
+B = <b>${f(r.B*3600,4)}″</b>   <span class="k">Earth sits almost exactly in the ecliptic</span>
+R = <b>${f(r.R,7)} AU</b>   <span class="k">${r.R<1?'closer':'farther'} than average</span>
+terms used: ${$('vs').value}% of 129 + 7 + 59`,'VSOP87 planetary theory, Bretagnon and Francou (1988), abridged in Meeus (1998), Table 32.A and Appendix III; tables in NREL\'s report, Table A4.2.')
+ +card(3,'s3','Turn it round: the sun seen from Earth','The sun seen from Earth is Earth seen from the sun, turned through 180°.',
+ `Θ = L + 180° = <b>${f(r.Theta,6)}°</b>   <span class="k">geocentric longitude</span>
+β = −B = <b>${f(r.beta*3600,4)}″</b>`,'geometry.')
+ +card(4,'s4','The wobble: nutation','Earth\'s tilted axis is pulled by the Moon and the sun, so it nods. Five slow angles describe the Moon\'s and sun\'s positions; 63 combinations of them give the nod in longitude Δψ and in tilt Δε. The biggest term has the 18.6-year period of the Moon\'s node X₄.',
+ `X₀ moon elongation      = ${f(r.X[0]%360,4)}°
+X₁ sun mean anomaly     = ${f(r.X[1]%360,4)}°
+X₂ moon mean anomaly    = ${f(r.X[2]%360,4)}°
+X₃ moon arg. of latitude = ${f(r.X[3]%360,4)}°
+X₄ moon's node          = ${f(((r.X[4]%360)+360)%360,4)}°
+Δψ = Σ(a + b·JCE) sin(ΣXⱼYᵢⱼ) = <b>${f(r.dpsi*3600,4)}″</b>
+Δε = Σ(c + d·JCE) cos(ΣXⱼYᵢⱼ) = <b>${f(r.deps*3600,4)}″</b>${o.noNut?'   <span class="k">switched off</span>':''}`,'IAU 1980 nutation theory (Wahr 1981); 63-term table A4.3 in NREL\'s report; polynomials for X₀…X₄ from Meeus ch. 22.')
+ +card(5,'s5','The tilt itself: obliquity','The mean tilt of Earth\'s axis shrinks by about 47″ per century. Nutation then adds its small nod.',
+ `U = JME/10 = ${f(J/10,10)}
+ε₀ = 84381.448″ − 4680.93″U − 1.55″U² + … = <b>${f(r.eps0,4)}″</b>
+ε = ε₀/3600 + Δε = <b>${f(r.eps,6)}°</b>`,'Laskar (1986) polynomial, valid ±10 000 years.')
+ +card(6,'s6','Light takes time: aberration','Earth moves at about 30 km/s, so sunlight seems to arrive slightly from ahead, like rain on a moving car. The shift is the constant of aberration scaled by distance.',
+ `Δτ = −20.4898″ / R = <b>${f(r.dtau*3600,4)}″</b>${o.noAbb?'   <span class="k">switched off</span>':''}
+λ = Θ + Δψ + Δτ = <b>${f(r.lambda,6)}°</b>   <span class="k">apparent sun longitude</span>`,'constant of aberration κ = v/c = 20.4898″ (IAU).')
+ +card(7,'s7','Earth\'s spin: sidereal time','How far Greenwich has turned relative to the stars. One turn takes 23 h 56 min 4 s, not 24 h, because Earth also moves along its orbit.',
+ `ν₀ = 280.46061837° + 360.98564736629°·(JD − 2451545) + … = <b>${f(r.nu0,6)}°</b>
+ν = ν₀ + Δψ·cos ε = <b>${f(r.nu,6)}°</b>   <span class="k">apparent sidereal time</span>`,'IAU 1982 expression for Greenwich mean sidereal time (Meeus eq. 12.4).')
+ +card(8,'s8','Sky coordinates: right ascension and declination','Rotate from the ecliptic into the equator by the tilt ε. With β ≈ 0 this is exactly sin δ = sin ε · sin λ, the exact form behind Cooper\'s one-line formula.',
+ `α = atan2(sin λ cos ε − tan β sin ε, cos λ) = <b>${f(r.alpha,6)}°</b>
+δ = asin(sin β cos ε + cos β sin ε sin λ) = <b>${f(r.delta,6)}°</b>`,'spherical trigonometry (Meeus eqs. 13.3–13.4).')
+ +card(9,'s9','Hour angle','How far the sun is west of your meridian: sidereal time plus your longitude minus the sun\'s right ascension. The equation of time is hidden in here.',
+ `H = ν + σ − α = ${f(r.nu,4)} + (${f(o.lon,4)}) − ${f(r.alpha,4)} = <b>${f(r.H,6)}°</b>`,'definition; longitude σ from GPS (WGS84).')
+ +card(10,'s10','You are not at Earth\'s centre: parallax','Everything so far is seen from Earth\'s centre. You stand up to 6 378 km away from it, which shifts the sun by up to 8.8″. The flattened Earth and your elevation set exactly where you stand.',
+ `ξ = 8.794″/R = <b>${f(r.xi*3600,4)}″</b>${o.noPar?'   <span class="k">switched off</span>':''}
+u = atan(0.99664719 tan φ) = ${f(r.u/D,6)}°
+x = cos u + E/6378140 · cos φ = ${f(r.x,7)}
+y = 0.99664719 sin u + E/6378140 · sin φ = ${f(r.y,7)}
+Δα = <b>${f(r.dalpha*3600,4)}″</b>
+α′ = α + Δα = ${f(r.alphap,6)}°,  δ′ = <b>${f(r.deltap,6)}°</b>,  H′ = H − Δα = ${f(r.Hp,6)}°`,'solar parallax 8.794″ and IAU 1976 Earth ellipsoid; elevation E from GPS or a digital elevation model.')
+ +card(11,'s11','True elevation','The same formula as eq. 4.8 in your MS thesis, now with topocentric δ′ and H′.',
+ `e₀ = asin(sin φ sin δ′ + cos φ cos δ′ cos H′) = <b>${f(r.e0,6)}°</b>`,'spherical trigonometry.')
+ +card(12,'s12','The air bends the light: refraction','Air is denser near the ground, so rays curve downward and the sun looks higher than it is: about 0.5° at the horizon, under 1′ above 45°. Denser air (high pressure, cold) bends more.',
+ `Δe = (P/1010)·(283/(273 + T))·1.02 / (60·tan(e₀ + 10.3/(e₀ + 5.11)))
+   = (${o.pressure}/1010)·(283/${273+o.temp})·… = <b>${f(r.de*60,4)}′</b>${o.noRef?'   <span class="k">switched off</span>':r.de===0?'   <span class="k">sun too far below the horizon</span>':''}
+e = e₀ + Δe = <b>${f(r.e,6)}°</b>
+θ = 90° − e = <b>${f(r.zenith,6)}°</b>   <span class="k">topocentric zenith</span>`,'Sæmundsson (1986) refraction formula; pressure and temperature as annual means from a weather station or climate dataset.')
+ +card(13,'s13','Azimuth, without the arccos trap','atan2 of the east–west and north–south parts gives the right quadrant all day, which was the afternoon problem in eq. 4.9.',
+ `Γ = atan2(sin H′, cos H′ sin φ − tan δ′ cos φ) = ${f(r.Gamma,6)}°   <span class="k">from south, westward</span>
+Φ = Γ + 180° = <b>${f(r.azimuth,6)}°</b>   <span class="k">from north, eastward</span>`,'Meeus eq. 13.5, with NREL\'s change to the solar-energy convention.')
+ +card(14,'s14','Equation of time, the exact way','The difference between the sun\'s mean longitude and its right ascension, both already computed. Compare with the three-term formula from your thesis.',
+ `M = 280.4664567° + 360007.6982779°·JME + … = ${f(r.M,6)}°
+E = 4·(M − 0.0057183° − α + Δψ·cos ε) = <b>${f(r.eot,4)} min</b>`,'NREL report Appendix A.1 (after Meeus ch. 28).')}
+function chain(o,r){const st=[['Clock','JD, ΔT',f(r.jde,4),'s1'],['Earth\'s orbit','VSOP87 L, B, R',f(r.L,4)+'°','s2'],['Wobble','nutation Δψ, Δε',f(r.dpsi*3600,2)+'″','s4'],['Light','aberration Δτ',f(r.dtau*3600,2)+'″','s6'],['Sky','α, δ',f(r.delta,4)+'°','s8'],['You','parallax, H′',f(r.Hp,3)+'°','s10'],['Air','refraction Δe',f(r.de*60,2)+'′','s12']];
+ $('chain').innerHTML=st.map(([t,s,v,id],i)=>`<div class="st${i===6?' end':''}" data-go="${id}" tabindex="0" role="link"><b>${t}</b><span>${s}</span><code>${v}</code></div>`).join('');
+ $('chain').querySelectorAll('.st').forEach(e=>{const go=()=>$(e.dataset.go).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});e.onclick=go;e.onkeydown=k=>{if(k.key==='Enter')go()}})}
+const LMIN=-2,LMAX=4.3,lx=v=>Math.max(0,Math.min(100,(Math.log10(Math.max(v,1e-3))-LMIN)/(LMAX-LMIN)*100));
+const REFS=[[1.08,'SPA ±0.0003°'],[30,'PSA+ 30″'],[206,'heliostat 1 mrad'],[7200,'PFFC 2°']];
+function budget(o,r){const sep=q=>{const s=SunPos.spa(q);return SunPos.angSep(s.zenith,s.azimuth,r.zenith,r.azimuth)*3600};const base={...o,noNut:false,noAbb:false,noPar:false,noRef:false,vsop:1};
+ const rows=[['Refraction',sep({...base,noRef:true}),1],['Aberration',sep({...base,noAbb:true}),1],['Nutation',sep({...base,noNut:true}),1],['Parallax',sep({...base,noPar:true}),1],['VSOP87 cut to 10% of terms',sep({...base,vsop:.1}),1],
+  ['Clock or ΔUT1 off by 1 s',sep({...base,dut1:o.dut1+1}),0],['ΔT off by 5 s',sep({...base,deltaT:o.deltaT+5}),0],['Site 100 m north',sep({...base,lat:o.lat+100/111320}),0],['Pressure off by 20 mbar',sep({...base,pressure:o.pressure-20}),0],['Temperature off by 10 °C',sep({...base,temp:o.temp+10}),0]];
+ const anyOff=o.noNut||o.noAbb||o.noPar||o.noRef||o.vsop<1;
+ $('bud').innerHTML=(anyOff?'<p class="small" style="margin:0 0 4px;color:var(--cor)">Some corrections are switched off above; the budget is measured from the full algorithm.</p>':'')+rows.map(([t,v,k])=>`<div class="br"><span>${t}</span><div class="bar">${REFS.map(([x])=>`<span class="refl" style="left:${lx(x)}%"></span>`).join('')}<i class="${k?'':'g'}" style="width:${lx(v)}%"></i></div><span class="v">${arc(v)}</span></div>`).join('');
+ $('scale').innerHTML=[0.01,0.1,1,10,100,1000,10000].map(v=>`<i style="left:${lx(v)}%"></i>`).join('')+REFS.map(([x,t],i)=>`<span style="left:${lx(x)}%;top:${i%2?16:0}px;color:var(--vio)">${t}</span>`).join('');}
+function refFig(o,r){const s=$('refFig').firstElementChild,W=s.clientWidth,H=s.clientHeight;if(!W)return;const L=46,Rr=W-14,T=14,Bt=H-30,X=e=>L+(e+1)/31*(Rr-L),Y=m=>Bt-m/40*(Bt-T);
+ const R=(e,P,Tc)=>(P/1010)*(283/(273+Tc))*1.02/Math.tan((e+10.3/(e+5.11))*D);let h='';
+ [0,10,20,30,40].forEach(m=>{h+=`<line x1="${L}" x2="${Rr}" y1="${Y(m)}" y2="${Y(m)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(m)+4}" text-anchor="end">${m}′</text>`});
+ [0,5,10,15,20,25,30].forEach(e=>{h+=`<text x="${X(e)}" y="${Bt+16}" text-anchor="middle">${e}°</text>`});
+ const pl=(P,Tc)=>{let a=[];for(let e=-1;e<=30;e+=0.25)a.push(X(e).toFixed(1)+','+Y(Math.min(45,R(e,P,Tc))).toFixed(1));return a.join(' ')};
+ h+=`<polyline points="${pl(1010,10)}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="5 4"/><polyline points="${pl(o.pressure,o.temp)}" fill="none" stroke="var(--sun)" stroke-width="2.6"/>`;
+ if(r.e0>-1&&r.e0<30)h+=`<circle cx="${X(r.e0)}" cy="${Y(R(r.e0,o.pressure,o.temp))}" r="5.5" fill="var(--sun)" stroke="var(--ink)" stroke-width="1.5"/>`;else h+=`<text x="${Rr}" y="${T+12}" text-anchor="end">sun now at ${f(r.e0,1)}°, off this chart</text>`;
+ h+=`<text x="${(L+Rr)/2}" y="${H-2}" text-anchor="middle">true elevation e₀</text>`;s.innerHTML=h}
+function ptab(o,r){const sep=q=>{const s=SunPos.spa(q);return SunPos.angSep(s.zenith,s.azimuth,r.zenith,r.azimuth)*3600};const b={...o,noNut:false,noAbb:false,noPar:false,noRef:false,vsop:1};
+ const rows=[['Date and clock time','your input','Site clock synchronised by GPS or NTP; give local standard time and the UTC offset.','1 s',arc(sep({...b,hour:o.hour+1/3600}))],
+ ['ΔT = TT − UT',`about 69 s (2025)`,'IERS / USNO tables of observed ΔT; for future dates, extrapolations such as the NASA polynomial ('+SunPos.deltaTpoly(o.year+(o.month-.5)/12).toFixed(1)+' s for this date). It grows with Earth\'s slowing spin, unevenly.','5 s',arc(sep({...b,deltaT:o.deltaT+5}))],
+ ['ΔUT1 = UT1 − UTC','0 ± 0.9 s','IERS Bulletin A, published weekly. Leap seconds keep it under 0.9 s, so 0 is safe for engineering.','0.9 s',arc(sep({...b,dut1:o.dut1+0.9}))],
+ ['Latitude, longitude','your site','GPS (WGS84) or a map. 0.001° is about 110 m.','0.001°',arc(sep({...b,lat:o.lat+0.001}))],
+ ['Elevation','your site','GPS or a digital elevation model (SRTM, Copernicus DEM). Used for parallax, and to estimate pressure.','100 m',arc(sep({...b,elev:o.elev+100}))],
+ ['Pressure','about '+pFromElev(o.elev).toFixed(0)+' mbar here','Annual mean from a weather station, reanalysis (ERA5) or the barometric formula from elevation. Only affects refraction.','20 mbar',arc(sep({...b,pressure:o.pressure-20}))],
+ ['Temperature','annual mean','Climate normals from a weather station or reanalysis. Only affects refraction.','10 °C',arc(sep({...b,temp:o.temp+10}))],
+ ['Refraction at horizon','0.5667°','Standard value for sunrise and sunset times only; it does not change the position at other times.','0.1°','none, except at sunrise and sunset']];
+ $('ptab').innerHTML=rows.map(r=>`<tr><td data-l="Parameter"><b>${r[0]}</b></td><td data-l="Typical">${r[1]}</td><td data-l="Source">${r[2]}</td><td class="r" data-l="Error">${r[3]}</td><td class="r" data-l="Sun moves">${r[4]}</td></tr>`).join('')}
+function turb(o,r){const TL=+$('tl').value,z=r.zenith;$('tlV').textContent=TL.toFixed(1)+(TL<2.5?' · very clean air':TL<4?' · typical':TL<5.5?' · hazy or dusty':' · heavy dust');
+ if(z>=90){$('tAM').textContent='–';$('tDNI').textContent='0 W/m²';$('tZ').textContent=f(z,3)+'°';$('tEq').textContent='The sun is below the horizon.';return}
+ const am=1/(Math.cos(z*D)+0.50572*Math.pow(96.07995-z,-1.6364)),ama=am*o.pressure*100/101325,fh1=Math.exp(-o.elev/8000),b=0.664+0.163/fh1,I0=1361/(r.R*r.R),dni=b*I0*Math.exp(-0.09*ama*(TL-1));
+ $('tAM').textContent=ama.toFixed(3);$('tDNI').textContent=Math.round(dni)+' W/m²';$('tZ').textContent=f(z,3)+'°';
+ $('tEq').innerHTML=`AM = 1/(cos θ + 0.50572(96.07995 − θ)^−1.6364) × P/1013.25 = <b>${ama.toFixed(3)}</b>
+b = 0.664 + 0.163·e^(E/8000) = ${b.toFixed(4)}
+DNI = b · I₀/R² · exp(−0.09·AM·(T<sub>L</sub> − 1)) = <b>${Math.round(dni)} W/m²</b>`}
+function check(o,r){const isRef=$('date').value===REF.date&&$('time').value===REF.time&&+$('tz').value===REF.tz&&+$('lat').value===REF.lat&&+$('lon').value===REF.lon&&+$('elev').value===REF.elev&&+$('dT').value===REF.dT&&+$('dut1').value===0&&+$('P').value===REF.P&&+$('Tc').value===REF.Tc&&!o.noNut&&!o.noAbb&&!o.noPar&&!o.noRef&&o.vsop===1;
+ $('check').innerHTML=isRef?(Math.abs(r.zenith-50.11162)<5e-6&&Math.abs(r.azimuth-194.34024)<5e-6?'<span class="badge ok">Matches NREL\'s published answer: zenith 50.11162°, azimuth 194.34024°</span>':'<span class="badge bad">Does not match the published answer</span>'):'<span class="badge">Your own case. Reset to compare with NREL\'s published answer.</span>'}
+function render(){const o=inputs();if(!o.year||isNaN(o.hour))return;const r=SunPos.spa(o);
+ $('oZ').textContent=f(r.zenith,5)+'°';$('oA').textContent=f(r.azimuth,5)+'°';$('oE').textContent=f(r.e,5)+'°';$('oD').textContent=f(r.deltap,5)+'°';$('oT').textContent=sg(r.eot,2)+' min';
+ $('vsV').textContent=$('vs').value+'% of each series';$('dtHint').textContent='NASA polynomial: '+SunPos.deltaTpoly(o.year+(o.month-.5)/12).toFixed(1)+' s · IERS 2025 ≈ 69 s';$('pHint').textContent='from elevation: '+pFromElev(o.elev).toFixed(0)+' mbar';
+ chain(o,r);budget(o,r);refFig(o,r);$('steps').innerHTML=steps(o,r);ptab(o,r);turb(o,r);check(o,r)}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{if(['lat','lon','elev'].includes(e.id))$('site').value='cus';render()}));
+$('site').addEventListener('change',()=>{const v=SITES[$('site').value];if(v){[$('lat').value,$('lon').value,$('elev').value,$('tz').value,$('Tc').value]=v;$('P').value=Math.round(pFromElev(v[2]))}render()});
+$('reset').onclick=()=>{setInputs(REF);render()};
+$('pfe').onclick=()=>{$('P').value=Math.round(pFromElev(+$('elev').value));render()};
+$('now').onclick=()=>{const tz=+$('tz').value,d=new Date(Date.now()+tz*3600e3),p=n=>String(n).padStart(2,'0');$('date').value=`${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}`;$('time').value=`${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;$('dT').value=69.2;render()};
+const ro=new ResizeObserver(()=>{const o=inputs();if(o.year)refFig(o,SunPos.spa(o))});ro.observe($('refFig'));
+setInputs(REF);render();
+}
+</script>
+</body>
+</html>
